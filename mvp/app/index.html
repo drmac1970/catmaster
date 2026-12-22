@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
+<title>CatMaster v1.8.0</title>
+</head>
+<body>
+<div id="banner">CatMaster v1.8.0：🎤 本機語音輸入（whisper.cpp，預設熱鍵 ⌘⇧Space，說話時自動打斷貓咪語音）・D13 中性性別・上傳 1–5 張貓咪照片多數決投票秒生 3D 貓人・每隻貓獨立的長期結構化記憶（AI 語音分頁可檢視／新增／刪除）。WebGPU 渲染、VRoid CC0 分件素體、8 個 VRMA 動作與 wLipSync 對嘴持續運作，全程本機、零付費 API。</div>
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="bubble" hidden></div>
+  <div id="badge"></div>
+  <div id="stageProgress" hidden><div id="stageProgressText"></div><div class="bar"><div id="stageProgressBar"></div></div></div>
+  <div id="dragbar" title="拖曳視窗"></div>
+  <div id="toolbar">
+    <button id="tbLib" title="我的貓咪（收藏櫃）">🐱</button>
+    <button id="tbGen" title="上傳貓照一鍵生成">📷</button>
+    <button id="tbAi" title="AI 對話設定">🤖</button>
+    <button id="tbChat" title="跟貓咪說話">💬</button>
+    <button id="togglePanel" title="進階設定">⚙︎</button>
+    <button id="quitBtn" title="結束" hidden>✕</button>
+  </div>
+  <div id="chatDock">
+    <div id="chatHist" hidden><div class="ch-head"><b>💬 對話紀錄・<span id="chHistName">貓咪</span></b><span id="chHistCount" class="hint"></span><button id="chClear" title="清空這隻貓的對話記憶">清空對話</button><button id="chClose" title="收合">✕</button></div><div id="chList"></div></div>
+    <div id="voiceHud" hidden><span class="vh-dot"></span><span id="voiceHudText">🎤 聆聽中…</span><span class="vh-level"><i id="voiceLevelFill"></i></span></div>
+    <div id="chatStatus" hidden></div>
+    <div id="engineBar" hidden><span class="lamp" id="ebLamp"></span><span id="ebText">本機免費 AI 未啟動</span><button id="ebBtn">啟動本機免費 AI</button></div>
+    <div id="chatbar" hidden><button id="chatHistBtn" title="展開／收合對話紀錄">🕘</button><button id="chatMic" title="本機語音輸入（⌘⇧Space）">🎤</button><input id="chatInput" placeholder="跟貓咪說話…（Enter 送出；🎤 或 ⌘⇧Space 語音）" maxlength="300" /><button id="chatSend" class="primary">送出</button><button id="chatCancel" hidden>取消</button></div>
+  </div>
+</div>
+<aside id="panel">
+  <div id="tabs"><button data-t="lib">🐱 我的貓咪</button><button data-t="gen">📷 生成</button><button data-t="ai">🤖 AI 語音</button><button data-t="adv">⚙︎ 進階</button><button id="drawerClose" title="收合">✕</button></div>
+  <section id="libSection" data-tab="lib">
+    <h2>我的貓咪（收藏櫃）</h2>
+    <p class="hint" id="libStatus">讀取收藏櫃中…</p>
+    <div class="row" style="gap:6px;margin-bottom:6px"><span class="hint" style="margin:0;align-self:center">性別：</span><button data-gender-btn="female" class="on" style="flex:1;padding:4px 8px;font-size:12px">♀ 女生素體</button><button data-gender-btn="male" style="flex:1;padding:4px 8px;font-size:12px">♂ 男生素體</button><button data-gender-btn="neutral" style="flex:1;padding:4px 8px;font-size:12px">◈ 中性素體</button></div>
+    <div class="row" id="outfitRowFemale" style="gap:5px;margin-bottom:8px"><span class="hint" style="margin:0;align-self:center">女裝：</span><button data-outfit-btn="dress" class="on" style="flex:1;padding:5px 6px;font-size:11.5px">👗 千金洋裝</button><button data-outfit-btn="blazer" style="flex:1;padding:5px 6px;font-size:11.5px">🧥 學院西裝</button><button data-outfit-btn="shino_uniform" style="flex:1;padding:5px 6px;font-size:11.5px">🎀 領飾套裝</button></div>
+    <div class="row" id="outfitRowMale" style="gap:5px;margin-bottom:8px" hidden><span class="hint" style="margin:0;align-self:center">男裝：</span><button data-outfit-btn="male_blazer" style="flex:1;padding:5px 6px;font-size:11.5px">🤵 學院西裝</button><button data-outfit-btn="male_casual" style="flex:1;padding:5px 6px;font-size:11.5px">🧥 暖男連帽</button><button data-outfit-btn="male_noble" style="flex:1;padding:5px 6px;font-size:11.5px">🎩 貴族領飾</button></div>
+    <div class="row" id="outfitRowNeutral" style="gap:5px;margin-bottom:8px" hidden><span class="hint" style="margin:0;align-self:center">中性：</span><button data-outfit-btn="neutral_blazer" style="flex:1;padding:5px 6px;font-size:11.5px">🤵 中性學院西裝</button><button data-outfit-btn="neutral_coat" style="flex:1;padding:5px 6px;font-size:11.5px">🧥 中性都市連帽</button></div>
+    <div id="libList"></div>
+    <div class="row lib-actions"><button id="libScan" title="重新掃描本機已驗證的三隻真實貓人">掃描內建三隻貓</button><button id="libImport">匯入 VRM…</button><button id="libGen" class="primary">📷 生成新貓咪</button></div>
+    <p class="hint">點一下卡片就能一鍵熱切換上桌（自動貼地取景，並還原這隻貓的暱稱、個性與獨立對話記憶）。「移除」只會從清單拿掉，絕不刪除磁碟上的原始檔案。</p>
+  </section>
+  <section id="genSection" data-tab="gen">
+    <h2>上傳貓照，一鍵生成並上桌</h2>
+    <div class="row g-mode">
+      <label class="inline"><input type="radio" name="genMode" value="photo" checked /> 真實貓咪照片（完整 8 階段）</label>
+      <label class="inline"><input type="radio" name="genMode" value="character" /> 既有動漫角色圖（6 階段）</label>
+    </div>
+    <div class="row"><label>角色暱稱（選填） <input id="genNick" maxlength="20" placeholder="例如：橘子" /></label></div>
+    <div class="row" id="genGenderRow"><label>性別偏好 <select id="genGender"><option value="auto">自動（沒指定時女生）</option><option value="female">♀ 女生（千金洋裝／學院西裝裙）</option><option value="male">♂ 男生（短髮獨立貓耳＋西裝領帶／英倫開襟長褲）</option><option value="neutral">◈ 中性（柔霧短髮／狼尾＋中性服裝）</option></select></label></div>
+    <div class="row" style="gap:6px"><label style="flex:1">髮型風格 <select id="genHair" style="width:100%"><option value="auto">自動（依貓毛長與氣質）</option></select></label><label style="flex:1">高訂服裝風格 <select id="genTheme" style="width:100%"><option value="auto">自動（依貓花紋與年齡）</option><option value="noble_academy">貴族學院酒紅金邊</option><option value="british_autumn">英倫焦糖格紋暖秋</option><option value="parisian_cream">法式奶油珍珠藍銀</option><option value="urban_street">東京潮酷拼色機能</option><option value="heritage_tweed">復古人字呢紳士茶室</option><option value="sailor_pastel">萌趣水手領清新學院</option></select></label></div>
+    <div class="row" style="gap:6px"><label style="flex:1">體型風格 <select id="genBody" style="width:100%"><option value="auto">自動（依貓照蒸餾）</option><option value="slender">纖瘦骨感</option><option value="standard">標準勻稱</option><option value="chubby">圓潤肥胖</option><option value="plump">臃腫大胖貓</option></select></label><label style="flex:1">年齡風格 <select id="genAge" style="width:100%"><option value="auto">自動（依貓照蒸餾）</option><option value="kitten">幼童小奶貓</option><option value="young">青春少年</option><option value="middle">成熟中年</option><option value="senior">慈祥老年</option></select></label></div>
+    <div class="row"><button id="genPick" class="primary">選 1–5 張貓咪照片（多照投票更準）</button><button id="genRun" disabled>重新生成</button><button id="genCancel" hidden>取消</button></div>
+    <div class="row g-imgs"><img id="genThumb" alt="" hidden /><div id="genThumbs" class="g-thumbs"></div><span id="genArrow" hidden>→</span><img id="genCharPreview" alt="生成的 2D 動漫貓人" title="本機生成的 2D 動漫貓人（0b）" hidden /><span id="genName" class="hint"></span></div>
+    <div class="genbar"><div id="genBar"></div></div>
+    <div class="row g-meta"><span id="genPct">0%</span><span id="genElapsed"></span></div>
+    <ol id="genStages"></ol>
+    <p class="hint" id="genStatus">檢查本機生成環境中…</p>
+    <p class="hint">📸 可一次選 1–5 張同一隻貓的不同角度／光線照片：每張各自蒸餾後以多數決表決花紋、瞳色、體態、年齡，毛色採平均，降低單張偏色誤判；只調色不生成 3D 時約 0.3 秒完成。</p>
+    <p class="hint" id="genOut"></p>
+    <div id="genTraitsCard" class="hint" style="margin-top:6px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.06)" hidden></div>
+    <div id="genDnaBox" style="margin-top:8px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12)" hidden>
+      <div style="font-size:12px;font-weight:600;margin-bottom:6px">🧬 Cat DNA 深層特徵微調（即時生效）</div>
+      <div class="row" style="gap:6px;margin-bottom:5px">
+        <label style="flex:1;font-size:11px">髮型 <select id="dnaHair" style="width:100%"></select></label><label style="flex:1;font-size:11px">服裝風格 <select id="dnaTheme" style="width:100%"><option value="noble_academy">貴族學院酒紅金邊</option><option value="british_autumn">英倫焦糖格紋暖秋</option><option value="parisian_cream">法式奶油珍珠藍銀</option><option value="urban_street">東京潮酷拼色機能</option><option value="heritage_tweed">復古人字呢紳士茶室</option><option value="sailor_pastel">萌趣水手領清新學院</option></select></label></div><div class="row" style="gap:6px;margin-top:4px"><label style="flex:1;font-size:11px">體型 <select id="dnaBody" style="width:100%"><option value="slender">纖瘦骨感</option><option value="standard">標準勻稱</option><option value="chubby">圓潤肥胖</option><option value="plump">臃腫大胖貓</option></select></label>
+        <label style="flex:1;font-size:11px">年齡風格 <select id="dnaAge" style="width:100%"><option value="kitten">幼童小奶貓</option><option value="young">青春少年</option><option value="middle">成熟中年</option><option value="senior">慈祥老年</option></select></label>
+        <label style="flex:1;font-size:11px">體格大小 <select id="dnaSize" style="width:100%"><option value="petite">嬌小</option><option value="medium">中型</option><option value="large">大型</option></select></label>
+      </div>
+      <div class="row" style="gap:6px;margin-bottom:5px">
+        <label style="flex:1;font-size:11px">毛質蓬鬆 <select id="dnaFluff" style="width:100%"><option value="sleek">貼順短毛</option><option value="plush">絨厚中毛</option><option value="fluffy">蓬鬆長毛</option></select></label>
+        <label style="flex:1;font-size:11px">耳型 <select id="dnaEar" style="width:100%"><option value="upright">立耳</option><option value="folded">摺耳</option></select></label>
+        <label style="flex:1;font-size:11px">黏人氣質 <select id="dnaTemp" style="width:100%"><option value="clingy">黏人撒嬌</option><option value="playful">活潑好奇</option><option value="gentle">溫柔淡定</option><option value="cool">高冷傲嬌</option></select></label>
+      </div>
+      <div class="row" style="gap:6px">
+        <button id="dnaRedistill" style="flex:1;font-size:11px;padding:4px 8px">🔄 依照片重蒸餾</button>
+      </div>
+    </div>
+    <label class="inline"><input type="checkbox" id="genReuse" checked /> 同一張圖重跑時沿用已生成的 3D（較快）</label>
+    <p class="hint">真實貓照：本機 VLM 抽取毛色、花紋、眼色（看不到的部位不猜）→ 本機 Z-Image-Turbo 生成穿精美服裝的白底正面 A 姿勢動漫貓人（生成後立即在上方預覽）。既有角色圖需為全身、正面、有穿衣服、無背景雜物。全程在本機運算（去背 → TripoSG 3D → 綁骨 → 防拉伸物理骨 → 全身貼圖 → 表情），不上傳、成本 0；跑完自動載入桌面並套用 8 個動作、物理晃動、表情與真實語音對嘴。</p>
+  </section>
+  <section id="aiSection" data-tab="ai">
+    <h2>本機免費 AI 引擎</h2>
+    <div id="engineBox" class="engine"><span class="lamp" id="engLamp"></span><span id="engText">讀取狀態中…</span></div>
+    <div class="row"><button id="engBtn" class="primary">啟動本機免費 AI</button><span class="hint" id="engMeta"></span></div>
+    <p class="hint">Mac 本機 mlx_vlm.server＋Qwen3-VL-8B-Instruct-4bit（Apache-2.0，不上網、成本 0）。預設不啟動、不佔記憶體；結束 CatMaster 時會自動關閉。</p>
+    <h2>AI 對話設定（使用者自選 LLM）</h2>
+    <label>快速切換 <select id="aiPreset"></select></label>
+    <p class="hint" id="aiHint"></p>
+    <label>baseUrl <input id="aiBase" class="wide" placeholder="http://127.0.0.1:8080/v1" /></label>
+    <label>model <input id="aiModel" class="wide" placeholder="模型名稱" /></label>
+    <label>API key（選填） <input id="aiKey" class="wide" type="password" autocomplete="off" /></label>
+    <div class="row"><button id="aiClearKey" hidden>刪除已存的 key</button></div>
+    <label>角色名字 <input id="aiName" maxlength="20" placeholder="沒填就用生成時的暱稱" /></label>
+    <label>貓咪個性 <textarea id="aiPersona" rows="2" maxlength="400"></textarea></label>
+    <label class="inline"><input type="checkbox" id="aiTraits" checked /> 自動帶入貓人外觀特徵</label>
+    <p class="hint" id="aiTraitsInfo"></p>
+    <div class="row"><button id="aiSave" class="primary">儲存</button><button id="aiTest">測試連線</button><button id="aiReset">清除對話記憶</button></div>
+    <p class="hint" id="aiStatus"></p>
+    <h2>🔊 語音與互動</h2>
+    <label>語音聲音 <select id="voiceSel" class="wide"><option value="auto">自動（✨ AI 自然語音：依性別自動選女／男聲）</option></select></label>
+    <label>語速 <input type="range" id="voiceRate" min="140" max="240" step="5" /> <span id="voiceRateVal"></span></label>
+    <div class="row"><label class="inline"><input type="checkbox" id="voiceMute" /> 靜音（只顯示文字泡泡）</label><button id="voiceTest">試聽</button></div>
+    <label class="inline"><input type="checkbox" id="idleOn" checked /> 閒置主動互動（45–90 秒沒操作時，偶爾點頭、揮手或冒一句不出聲的內心話）</label>
+    <p class="hint" id="voiceInfo"></p>
+    <h2>🎤 本機語音輸入（whisper.cpp）</h2>
+    <p class="hint" id="sttInfo">讀取語音引擎狀態中…</p>
+    <p class="hint">模型：ggml-large-v3-turbo-q5_0（MIT，Hugging Face ggerganov/whisper.cpp），放在 ~/CatMaster-3d/stt-models/；全程離線、音訊不離開這台電腦。按聊天列 🎤、進階頁 🎤 或全域熱鍵（⌘⇧Space／Control⇧Space）開始聆聽，停頓約 1 秒自動送出；貓咪正在說話時按一下會立刻打斷（barge-in）。</p>
+    <h2>🧠 長期記憶・<span id="memCatName">貓咪</span></h2>
+    <p class="hint" id="memInfo">讀取記憶中…</p>
+    <div id="memList"><div class="empty">（尚無長期記憶）</div></div>
+    <div class="row" style="gap:5px;margin-top:6px"><select id="memKind" style="font-size:12px"><option value="owner">主人稱呼</option><option value="preference">主人喜歡</option><option value="dislike">主人不喜歡</option><option value="event">重要事件</option><option value="fact" selected>其他事實</option><option value="catName">貓咪名字</option><option value="persona">個性設定</option></select><input id="memText" placeholder="例如：主人喜歡喝無糖綠茶" maxlength="120" style="flex:1;min-width:110px;padding:5px 6px;border-radius:6px;border:1px solid #47435a;background:#121118;color:var(--ink);font:inherit;font-size:12px" /></div>
+    <div class="row" style="margin-top:5px"><button id="memAdd">＋ 新增記憶</button><button id="memDigest" title="用目前設定的 LLM 把最近對話整理成記憶（選填）">🤖 AI 整理對話</button><button id="memClear" title="清空這隻貓的全部長期記憶">清空記憶</button></div>
+    <p class="hint">每隻貓的記憶獨立保存在本機 catmaster-profile.json，聊天時自動帶入 system prompt；可逐筆刪除或整隻清空，移除貓咪時一併刪除。</p>
+    <p class="hint">API key 只存在這台電腦的設定檔（macOS 以系統鑰匙圈加密），不會寫進專案、不會印到 console。本機 MLX／Ollama／LM Studio 免費、不上網。對話保留最近 10 輪記憶；回覆會依情緒切換表情與動作，並用系統語音朗讀、嘴型同步。</p>
+  </section>
+  <section data-tab="adv">
+    <h2>顯示</h2>
+    <label class="inline"><input type="checkbox" id="clickThrough" checked /> 透明處點擊穿透到桌面（滑鼠在角色與按鈕以外時）</label>
+  </section>
+  <section data-tab="adv">
+    <h2>① 貓咪照片</h2>
+    <input type="file" id="photo" accept="image/*" />
+    <div class="row"><img id="thumb" alt="" hidden /><div id="palette"></div></div>
+    <p class="hint">照片只在本機瀏覽器處理、不上傳。目前只取毛色，不會改變臉型與輪廓。</p>
+    <div class="row colors">
+      <label>主色 <input type="color" id="cBase" /></label>
+      <label>副色 <input type="color" id="cSecond" /></label>
+      <label>斑紋 <input type="color" id="cAccent" /></label>
+      <label>眼睛 <input type="color" id="cEye" /></label>
+    </div>
+    <label>花紋 <select id="pattern"><option value="tabby">虎斑</option><option value="solid">純色</option><option value="bicolor">雙色</option><option value="calico">三花</option></select></label>
+    <label>衣服顏色 <input type="color" id="cOutfit" /></label>
+  </section>
+  <section data-tab="adv">
+    <h2>② 外觀（D11 / D13 / D15）</h2>
+    <label>身高 <input type="range" id="height" min="140" max="190" step="1" /> <span id="heightVal"></span></label>
+    <label>體型 <input type="range" id="body" min="0" max="1" step="0.01" /> <span id="bodyVal"></span></label>
+    <div class="row gender">性別
+      <label><input type="radio" name="gender" value="male" /> 男</label>
+      <label><input type="radio" name="gender" value="female" /> 女</label>
+      <label><input type="radio" name="gender" value="neutral" /> 中性</label>
+    </div>
+    <p class="hint">性別會連動臉型（下顎、下巴、眼睛大小）與肩寬、腰臀比例。</p>
+  </section>
+  <section data-tab="adv">
+    <h2>③ 對話紀錄</h2>
+    <div id="log"></div>
+    <div class="row"><input id="say" placeholder="打字和貓人說話…" /><button id="send">送出</button><button id="mic" title="本機語音輸入（whisper.cpp）— 按一下說話，再按一下送出">🎤</button></div>
+    <label class="inline"><input type="checkbox" id="tts" checked /> 用系統語音朗讀（嘴型跟著語音）</label>
+    <label>播放語音檔對嘴 <input type="file" id="voiceFile" accept="audio/*,.wav,.mp3,.m4a,.aiff" /></label>
+    <p class="hint" id="lipInfo">對嘴：說話時依真實語音自動切換 aa / ih / ou / ee / oh 嘴型，停頓時閉嘴（本機分析、不上網）。</p>
+    <p class="hint">CR-0019：摸頭（點頭部）會開心瞇眼撒嬌、戳身體會驚喜打招呼；語音與閒置互動設定在「🤖 AI 與語音」。</p>
+  </section>
+  <section data-tab="adv">
+    <h2>④ 路線 B 管線狀態</h2>
+    <table id="pipeline"></table>
+  </section>
+  <section data-tab="adv">
+    <h2>⑤ 手動載入 VRM（例如先前生成的 cat_ready.vrm）</h2>
+    <input type="file" id="vrmFile" accept=".vrm,.glb" />
+    <button id="backToCat" hidden>改回佔位貓人</button>
+    <p class="hint">用來確認桌面執行環境能顯示真正的 VRM；外部 VRM 只套用身高縮放，體型與性別參數不適用。</p>
+  </section>
+  <section data-tab="adv">
+    <h2>⑥ 身體動作（Mesh2Motion CC0）</h2>
+    <div id="motionBtns" class="motion-btns"></div>
+    <label class="inline"><input type="checkbox" id="autoTalk" checked /> 說話時自動切換「說話手勢」</label>
+    <p class="hint" id="motionInfo">動作：載入 VRM 後可用。</p>
+    <p class="hint">動作切換約 0.3 秒平滑過渡；貓耳、貓尾、頭髮、裙擺物理晃動、表情與對嘴照常運作。點一下貓人會揮手打招呼。</p>
+  </section>
+  <section data-tab="adv">
+    <h2>背景</h2>
+    <select id="bg"><option value="desktop">模擬桌面</option><option value="checker">透明（棋盤格）</option><option value="plain">純色</option></select>
+  </section>
+</aside>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
+

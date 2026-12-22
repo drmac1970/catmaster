@@ -1,0 +1,1913 @@
+// CatMaster v1.10.0（CR-0033）：真髮絲幾何層（Hair Strands：每具 VRM 2,200–2,900 根三角截面微管＋TSL Kajiya–Kay 各向異性雙瓣高光）＋內層髮片壓暗／臉部大綱再精簡（沿用 CR-0032 毛色拓撲、景深、HDRI 2K、PBR 精調）
+//      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
+//      ＋ PBR 細節貼圖集（膚質／髮絲／六種布料組織：法線＋ORM）＋服裝 MeshPhysicalNodeMaterial（Sheen/Clearcoat）
+//      ＋ TSL 次表面暖光／髮絲各向異性高光／顯示空間調色；維持 VRoid CC0 分件素體、AIRI、wLipSync、Kokoro AI 語音與貓尾貓耳
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils, MToonMaterialLoaderPlugin } from '@pixiv/three-vrm';
+import { MToonNodeMaterial } from '@pixiv/three-vrm/nodes';
+import { VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
+import { createBlinkController, createIdleEyeSaccades, createEmoteController } from './oss/airiBehavior.js';
+import { VrmaMotionPlayer, loadVrmaLibrary, MOTIONS } from './oss/vrmaPlayer.js';
+import { createAAARenderPipeline } from './oss/aaaRenderer.js';
+import { initPBRTextures, getPBR } from './oss/pbrTextures.js';
+import {
+  CAT_PRESETS,
+  PATTERN_META,
+  OUTFIT_STYLES,
+  inferPaletteKey,
+  mountCatHairOntoBlazer,
+  HAIR_STYLES,
+  OUTFIT_THEMES,
+  WARDROBE_OUTFIT_STYLES,
+  loadWardrobeManifest,
+  getHairStylesForGender,
+  defaultHairForGender,
+  normalizeHairStyle,
+  normalizeOutfitTheme,
+  autoPickWardrobeFromCat,
+  mountModularHair,
+  prepareModularAppearance,
+  applyCatAppearance,
+  attachCatTail,
+  attachCatEars,
+  attachReadingGlasses,
+  normalizeBodyBuild,
+  normalizeAgeStage,
+  DNA_META,
+  analyzeCatPhoto,
+  extractCatPaletteFromImage,
+  buildDnaBadges,
+  applyDnaOverrides,
+  defaultOutfitForGender,
+  normalizeOutfitForGender,
+  analyzeCatPhotos,
+  computeIdentityMatch,
+  decodeCoatMap,
+  rankIdentityMatches,
+} from './oss/catAppearance.js';
+import { createVoiceInput } from './oss/voiceInput.js';
+import { SpeechPlayer } from './lipsync/speech.js';
+import { PIPELINE, STATUS_LABEL } from './pipeline.js';
+import { LlmChat, PRESETS, traitsSummary } from './llm/client.js';
+import './style.css';
+
+const $ = (id) => document.getElementById(id);
+const BASE_HEIGHT = 1.56;
+const MODULAR_VRM_URL = './assets/models/cat_base_female.vrm';
+const BLAZER_VRM_URL = './assets/models/cat_blazer_female.vrm';
+const MALE_BLAZER_VRM_URL = './assets/models/cat_male_blazer.vrm';
+const MALE_CASUAL_VRM_URL = './assets/models/cat_male_casual.vrm';
+const isDesktop = new URLSearchParams(location.search).get('mode') === 'desktop' || !!window.catmaster?.isDesktop;
+document.body.classList.toggle('desktop', isDesktop);
+if (isDesktop && window.catmaster?.quit) { $('quitBtn').hidden = false; $('quitBtn').onclick = () => window.catmaster.quit(); }
+
+const SELFTEST = new URLSearchParams(location.search).get('selftest') === '1';
+const DEFAULTS = {
+  heightCm: 160, body: 0.4, gender: 'female', pattern: 'tabby',
+  colors: { base: '#f7a54a', second: '#fff1db', accent: '#c96d1e' },
+  eye: '#eda11f', outfit: '#3c537a', bg: 'desktop', clickThrough: true, chatOpen: false,
+};
+const KEY = 'catmaster-mvp-state-v1';
+const state = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; } })();
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+// 多貓收藏櫃、語音偏好、閒置主動互動共用狀態
+let voicePrefs = { name: 'auto', rate: 190, muted: false };
+let curCat = null;
+const LIB = { cats: [], currentId: null, switching: false, switches: [], lastSwitch: null, editing: null };
+const IDLE = { enabled: true, minS: 45, maxS: 90, next: 0, count: 0, log: [] };
+let lastActivity = performance.now();
+function scheduleIdle() { IDLE.next = performance.now() + (IDLE.minS + Math.random() * (IDLE.maxS - IDLE.minS)) * 1000; }
+function markActivity() { lastActivity = performance.now(); scheduleIdle(); }
+scheduleIdle();
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// ---------- Three.js 場景與燈光 ----------
+const canvas = $('view');
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setClearColor(0x000000, 0);
+await renderer.init();
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(26, 1, 0.08, 30);
+camera.position.set(0, 0.98, 4.0);
+camera.lookAt(0, 0.88, 0);
+
+// CR-0030：WebGPU＋TSL 3A 渲染管線（HDRI IBL＋雙色溫四點棚燈＋RenderPipeline：MSAA→Bloom→SMAA→ACES→TSL 調色）
+const aaa = await createAAARenderPipeline(renderer, scene, camera, { isDesktopTransparent: isDesktop });
+// PBR 細節貼圖集（原創 CC0 程序生成）非同步預載，完成後才套用第一位角色外觀；載入失敗自動回退 MToon 服裝
+const pbrTexturesReady = initPBRTextures(renderer).catch((e) => { console.warn('[PBR] init failed, fallback to MToon:', e?.message || e); return null; });
+
+const holder = new THREE.Group();
+holder.rotation.y = 0;
+scene.add(holder);
+
+// 目前上桌角色狀態
+let avatar = null; // { kind: 'vrm', isModular: boolean, vrm, motion, appearance, tail, paletteKey }
+let cameraLocked = false; // selftest 截圖用
+
+function heightScale() { return state.heightCm / 100 / BASE_HEIGHT; }
+function applyScale() {
+  holder.scale.setScalar(heightScale());
+  if (!cameraLocked) frameCamera();
+  aaa.setContactScale(0.88 + 0.38 * state.body);
+}
+
+function frameCamera() {
+  if (cameraLocked) return;
+  const H = BASE_HEIGHT * heightScale();
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const needV = H * 1.38, needW = H * 0.92;
+  const d = Math.max(needV / (2 * t), needW / (2 * t * Math.max(0.2, camera.aspect)));
+  camera.position.set(0, H * 0.62, d);
+  camera.lookAt(0, H * 0.57, 0);
+  camera.updateProjectionMatrix();
+  const pw = isDesktop && document.body.classList.contains('panel-open') ? (document.getElementById('panel')?.getBoundingClientRect().width || 0) : 0;
+  const cw = canvas.clientWidth || 0, chh = canvas.clientHeight || 0;
+  if (pw > 0 && cw > 0 && chh > 0) camera.setViewOffset(cw, chh, Math.round(Math.min(pw, cw * 0.62) / 2), 0, cw, chh);
+  else if (camera.view) camera.clearViewOffset();
+}
+
+function resize() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  const h = document.body.classList.contains('bg-desktop') && !isDesktop ? r.height - 46 : r.height;
+  if (r.width < 2 || h < 2) return;
+  aaa.setSize(r.width, h);
+  camera.aspect = r.width / h;
+  frameCamera();
+}
+new ResizeObserver(resize).observe(canvas.parentElement);
+new ResizeObserver(resize).observe(canvas);
+
+// ---------- 成熟開源行為控制器（AIRI + wLipSync + VRMA） ----------
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser, { mtoonMaterialPlugin: new MToonMaterialLoaderPlugin(parser, { materialType: MToonNodeMaterial }) }));
+loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+
+const blinkCtrl = createBlinkController();
+const saccadeCtrl = createIdleEyeSaccades();
+const emoteCtrl = createEmoteController();
+const player = new SpeechPlayer();
+const VRM_VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
+
+let speaking = false;
+let motionBase = 'idle';
+let autoLoopPaused = false; // selftest 精準步進用
+const pointer = new THREE.Vector2(0, 0);
+const lookAtWorld = new THREE.Vector3(0, 1.4, 2.0);
+const headWorldPos = new THREE.Vector3();
+
+addEventListener('pointermove', (e) => {
+  const r = canvas.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return;
+  pointer.set(
+    THREE.MathUtils.clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1),
+    THREE.MathUtils.clamp(-((e.clientY - r.top) / r.height) * 2 + 1, -1, 1)
+  );
+});
+
+// ---------- 動作按鈕與 VRMA 載入 ----------
+$('motionBtns').innerHTML = MOTIONS.map((m) => '<button data-motion="' + m.id + '" disabled>' + m.label + '</button>').join('');
+$('motionBtns').onclick = (e) => {
+  const id = e.target?.dataset?.motion;
+  const mp = avatar?.motion;
+  if (!id || !mp) return;
+  const m = MOTIONS.find((x) => x.id === id);
+  if (m?.loop) { motionBase = id; mp.base = id; mp.play(id); }
+  else mp.play(id);
+};
+
+function motionStatus(note) {
+  const mp = avatar?.motion;
+  const el = $('motionInfo');
+  document.querySelectorAll('#motionBtns button').forEach((b) => (b.disabled = !mp || !mp.actions[b.dataset.motion]));
+  if (!el) return;
+  if (!mp) { el.textContent = note || '動作：載入 VRM 後自動啟用 8 個標準 VRMA 動作。'; return; }
+  el.textContent = '動作：' + mp.ids.length + ' 個標準 VRMA（@pixiv/three-vrm-animation）・載入 ' + mp.libMs.toFixed(0) + ' ms・綁定 ' + mp.bakeMs.toFixed(0) + ' ms';
+}
+
+async function attachMotion(vrm) {
+  try {
+    if (!vrm.humanoid?.getNormalizedBoneNode('hips')) throw new Error('沒有人形骨');
+    const { lib, loadMs } = await loadVrmaLibrary(loader, './assets/vrma/');
+    if (avatar?.vrm !== vrm) return;
+    const mp = new VrmaMotionPlayer(vrm, lib);
+    mp.libMs = loadMs;
+    avatar.motion = mp;
+    motionBase = 'idle';
+    motionStatus();
+  } catch (err) {
+    console.warn('[vrma] 動作載入失敗：', err.message);
+    motionStatus('動作：此模型無法套用 VRMA（' + err.message + '）。');
+  }
+}
+
+window.__catmasterMotion = {
+  get player() { return avatar?.motion || null; },
+  get base() { return motionBase; },
+  play: (id) => avatar?.motion?.play(id),
+  setBase: (id) => { motionBase = id; if (avatar?.motion) { avatar.motion.base = id; avatar.motion.play(id); } },
+};
+
+// ---------- 載入分件素體 VRM 或外部 VRM ----------
+function disposeCurrentAvatar() {
+  if (!avatar) return;
+  avatar.motion?.dispose?.();
+  avatar.tail?.dispose?.();
+  avatar.ears?.dispose?.();
+  avatar.glasses?.dispose?.();
+  avatar.appearance?.dispose?.();
+  holder.remove(avatar.vrm.scene);
+  VRMUtils.deepDispose(avatar.vrm.scene);
+  avatar = null;
+}
+
+let curPalette = CAT_PRESETS.orange;
+let curOutfitStyle = 'dress';
+let curHairStyle = 'twintails';
+let curOutfitTheme = 'noble_academy';
+loadWardrobeManifest().catch(() => {});
+let curGender = 'female';
+
+// CR-0031（D13）：男／女／中性三種性別（沿用既有 CC0 素體與髮型，不新增外部資產）
+const normGender = (g, fb = 'female') => (g === 'male' || g === 'female' || g === 'neutral' ? g : fb);
+function resolveGender(paletteOrKey, genderOverride = null) {
+  if (genderOverride === 'male' || genderOverride === 'female' || genderOverride === 'neutral') return genderOverride;
+  const pal = typeof paletteOrKey === 'string' ? CAT_PRESETS[paletteOrKey] : paletteOrKey;
+  if (pal?.gender === 'male' || pal?.gender === 'female' || pal?.gender === 'neutral') return pal.gender;
+  if (pal?.outfitStyle === 'male_blazer' || pal?.outfitStyle === 'male_casual' || pal?.outfitStyle === 'male_noble') return 'male';
+  if (pal?.outfitStyle === 'neutral_blazer' || pal?.outfitStyle === 'neutral_coat') return 'neutral';
+  return 'female';
+}
+
+function resolveOutfitStyle(paletteOrKey, outfitOverride, gender) {
+  const g = resolveGender(paletteOrKey, gender);
+  if (outfitOverride && OUTFIT_STYLES[outfitOverride]) return normalizeOutfitForGender(outfitOverride, g);
+  const pal = typeof paletteOrKey === 'string' ? CAT_PRESETS[paletteOrKey] : paletteOrKey;
+  if (pal?.outfitStyle && OUTFIT_STYLES[pal.outfitStyle]?.gender === g) return pal.outfitStyle;
+  return autoPickWardrobeFromCat(pal || {}, g).outfitStyle;
+}
+
+function resolveHairStyle(paletteOrKey, hairOverride, gender) {
+  const g = resolveGender(paletteOrKey, gender);
+  if (hairOverride && HAIR_STYLES[hairOverride]?.gender === g) return hairOverride;
+  const pal = typeof paletteOrKey === 'string' ? CAT_PRESETS[paletteOrKey] : paletteOrKey;
+  if (pal?.hairStyle && HAIR_STYLES[pal.hairStyle]?.gender === g) return pal.hairStyle;
+  return autoPickWardrobeFromCat(pal || {}, g).hairStyle;
+}
+
+function resolveOutfitTheme(paletteOrKey, themeOverride, gender) {
+  if (themeOverride && OUTFIT_THEMES[themeOverride]) return themeOverride;
+  const pal = typeof paletteOrKey === 'string' ? CAT_PRESETS[paletteOrKey] : paletteOrKey;
+  if (pal?.outfitTheme && OUTFIT_THEMES[pal.outfitTheme]) return pal.outfitTheme;
+  const g = resolveGender(paletteOrKey, gender);
+  return autoPickWardrobeFromCat(pal || {}, g).outfitTheme;
+}
+
+function syncHairSelectOptions(gender = 'female', selectedHair = null) {
+  const g = normGender(gender);
+  const list = getHairStylesForGender(g);
+  const genHair = $('genHair');
+  if (genHair) {
+    const cur = genHair.value || 'auto';
+    genHair.innerHTML = '<option value="auto">自動（依貓毛長與氣質）</option>' +
+      list.map((h) => '<option value="' + h.id + '">' + esc(h.label) + '</option>').join('');
+    genHair.value = list.some((h) => h.id === cur) ? cur : 'auto';
+  }
+  const dnaHair = $('dnaHair');
+  if (dnaHair) {
+    dnaHair.innerHTML = list.map((h) => '<option value="' + h.id + '">' + esc(h.label) + '</option>').join('');
+    dnaHair.value = selectedHair && list.some((h) => h.id === selectedHair) ? selectedHair : (list[0]?.id || defaultHairForGender(g));
+  }
+}
+
+function updateOutfitButtons(style, gender = 'female') {
+  const g = normGender(gender);
+  const rowF = $('outfitRowFemale');
+  const rowM = $('outfitRowMale');
+  const rowN = $('outfitRowNeutral');
+  if (rowF) rowF.hidden = g !== 'female';
+  if (rowM) rowM.hidden = g !== 'male';
+  if (rowN) rowN.hidden = g !== 'neutral';
+  document.querySelectorAll('[data-gender-btn]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.genderBtn === g);
+  });
+  document.querySelectorAll('[data-outfit-btn]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.outfitBtn === style);
+  });
+  state.gender = g;
+  const gEl = document.querySelector('input[name=gender][value=' + g + ']');
+  if (gEl) gEl.checked = true;
+}
+
+async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOverride = null, genderOverride = null, hairOverride = null, themeOverride = null) {
+  await loadWardrobeManifest();
+  const wantGender = resolveGender(paletteOrKey, genderOverride);
+  const wantOutfit = resolveOutfitStyle(paletteOrKey, outfitOverride, wantGender);
+  const wantHair = resolveHairStyle(paletteOrKey, hairOverride, wantGender);
+  const wantTheme = resolveOutfitTheme(paletteOrKey, themeOverride, wantGender);
+  const hairTrait = HAIR_STYLES[wantHair] || HAIR_STYLES[defaultHairForGender(wantGender)];
+  const outfitTrait = WARDROBE_OUTFIT_STYLES[wantOutfit] || WARDROBE_OUTFIT_STYLES[defaultOutfitForGender(wantGender)];
+
+  const palArg = typeof paletteOrKey === 'string'
+    ? { ...(CAT_PRESETS[paletteOrKey] || CAT_PRESETS.orange), gender: wantGender, outfitStyle: wantOutfit, hairStyle: wantHair, outfitTheme: wantTheme }
+    : { ...paletteOrKey, gender: wantGender, outfitStyle: wantOutfit, hairStyle: wantHair, outfitTheme: wantTheme };
+
+  // 若已載入相同性別、服飾版型與 3D 髮型素體，毫秒級熱切換花紋、高訂布料主題、體型與年齡！
+  if (avatar?.isModular && avatar?.vrm && avatar?.appearance && avatar.outfitStyle === wantOutfit && avatar.gender === wantGender && avatar.hairStyle === wantHair) {
+    const info = applyCatAppearance(avatar.vrm, avatar.appearance, palArg, avatar.tail, avatar.ears, avatar.glasses, avatar.motion);
+    info.gender = wantGender;
+    info.outfitStyle = wantOutfit;
+    info.hairStyle = wantHair;
+    info.outfitTheme = wantTheme;
+    avatar.paletteKey = info.key;
+    curPalette = info;
+    curOutfitStyle = wantOutfit;
+    curHairStyle = wantHair;
+    curOutfitTheme = wantTheme;
+    curGender = wantGender;
+    updateOutfitButtons(wantOutfit, wantGender);
+    syncHairSelectOptions(wantGender, wantHair);
+    $('badge').textContent = label || (info.label + '・' + (hairTrait?.label || '') + '・' + (OUTFIT_THEMES[wantTheme]?.label || outfitTrait?.label || ''));
+    syncColorInputsFromPalette(info);
+    return avatar.vrm;
+  }
+
+  // CharacterStudio 模組化載入：由 wardrobe-manifest.json 決定服裝素體 VRM 與 3D 髮型捐贈 VRM
+  const bodyUrl = outfitTrait.vrm;
+  const hairUrl = hairTrait.vrm;
+  let gltf, vrm;
+
+  if (hairUrl === bodyUrl) {
+    gltf = await loader.loadAsync(bodyUrl);
+    vrm = gltf.userData.vrm;
+    if (!vrm) throw new Error('分件素體 VRM 讀取失敗：' + bodyUrl);
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    VRMUtils.combineSkeletons(gltf.scene);
+    VRMUtils.rotateVRM0(vrm);
+    vrm.scene.userData.__cmHairTrait = hairTrait;
+  } else {
+    const [baseGltf, hairDonorGltf] = await Promise.all([
+      loader.loadAsync(bodyUrl),
+      loader.loadAsync(hairUrl),
+    ]);
+    gltf = baseGltf;
+    vrm = gltf.userData.vrm;
+    const donorVrm = hairDonorGltf.userData.vrm;
+    if (!vrm || !donorVrm) throw new Error('模組化髮型／服裝 VRM 讀取失敗');
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    VRMUtils.rotateVRM0(vrm);
+    VRMUtils.rotateVRM0(donorVrm);
+    mountModularHair(vrm, donorVrm, hairTrait);
+    VRMUtils.deepDispose(donorVrm.scene);
+  }
+
+  vrm.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+
+  disposeCurrentAvatar();
+
+  vrm.scene.updateMatrixWorld(true);
+  vrm.scene.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); o.boundingBox = null; } });
+  const box = new THREE.Box3();
+  vrm.scene.traverse((o) => {
+    if (o.isMesh && (/Body|Face/i.test(o.name || '')) && !/Hair/i.test(o.name || '')) {
+      box.expandByObject(o, true);
+    }
+  });
+  if (box.isEmpty()) box.setFromObject(vrm.scene, true);
+  const h = Math.max(0.5, box.max.y - box.min.y);
+  vrm.scene.scale.setScalar(BASE_HEIGHT / h);
+  vrm.scene.position.y = -box.min.y * (BASE_HEIGHT / h);
+
+  const appearance = prepareModularAppearance(vrm, wantOutfit, !!hairTrait.hasBuiltinCatEars);
+  const tail = attachCatTail(vrm);
+  const ears = hairTrait.hasBuiltinCatEars ? null : attachCatEars(vrm);
+  const glasses = attachReadingGlasses(vrm);
+  const info = applyCatAppearance(vrm, appearance, palArg, tail, ears, glasses, null);
+  info.gender = wantGender;
+  info.outfitStyle = wantOutfit;
+  info.hairStyle = wantHair;
+  info.outfitTheme = wantTheme;
+
+  holder.add(vrm.scene);
+  avatar = { kind: 'vrm', isModular: true, gender: wantGender, outfitStyle: wantOutfit, hairStyle: wantHair, vrm, motion: null, appearance, tail, ears, glasses, paletteKey: info.key };
+  curPalette = info;
+  curOutfitStyle = wantOutfit;
+  curHairStyle = wantHair;
+  curOutfitTheme = wantTheme;
+  curGender = wantGender;
+  updateOutfitButtons(wantOutfit, wantGender);
+  syncHairSelectOptions(wantGender, wantHair);
+  applyScale();
+  await attachMotion(vrm);
+  applyCatAppearance(vrm, appearance, info, tail, ears, glasses, avatar.motion);
+  emoteCtrl.setTemperament?.(info.catDna?.temperament || 'gentle');
+  emoteCtrl.setEmotion(vrm, 'neutral');
+  $('badge').textContent = label || (info.label + '・' + (hairTrait?.label || '') + '・' + (OUTFIT_THEMES[wantTheme]?.label || outfitTrait?.label || ''));
+  $('backToCat').hidden = true;
+  syncColorInputsFromPalette(info);
+  return vrm;
+}
+
+async function loadExternalVrm(url, label) {
+  const gltf = await loader.loadAsync(url);
+  const vrm = gltf.userData.vrm;
+  if (!vrm) throw new Error('檔案裡沒有 VRM 資料');
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons?.(gltf.scene);
+  VRMUtils.rotateVRM0(vrm);
+  vrm.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+
+  disposeCurrentAvatar();
+
+  vrm.scene.updateMatrixWorld(true);
+  vrm.scene.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); o.boundingBox = null; } });
+  const box = new THREE.Box3().setFromObject(vrm.scene, true);
+  const h = Math.max(0.5, box.max.y - box.min.y);
+  vrm.scene.scale.setScalar(BASE_HEIGHT / h);
+  vrm.scene.position.y = -box.min.y * (BASE_HEIGHT / h);
+
+  holder.add(vrm.scene);
+  avatar = { kind: 'vrm', isModular: false, vrm, motion: null, appearance: null, tail: null, paletteKey: null };
+  applyScale();
+  await attachMotion(vrm);
+  emoteCtrl.setEmotion(vrm, 'neutral');
+  $('badge').textContent = label || '外部 VRM 模型';
+  $('backToCat').hidden = false;
+  return vrm;
+}
+
+function syncColorInputsFromPalette(paletteOrKey) {
+  const pal = typeof paletteOrKey === 'string' ? CAT_PRESETS[paletteOrKey] : paletteOrKey;
+  if (!pal) return;
+  if (pal.hair) { state.colors.base = pal.hair; $('cBase').value = pal.hair; }
+  if (pal.tailTip) { state.colors.second = pal.tailTip; $('cSecond').value = pal.tailTip; }
+  if (pal.hairShade) { state.colors.accent = pal.hairShade; $('cAccent').value = pal.hairShade; }
+  if (pal.iris) { state.eye = pal.iris; $('cEye').value = pal.iris; }
+  if (pal.tops) { state.outfit = pal.tops; $('cOutfit').value = pal.tops; }
+}
+
+function applyManualColorTweaks() {
+  if (!avatar?.isModular || !avatar?.appearance) return;
+  const hairCol = new THREE.Color(state.colors.base);
+  const hairShade = hairCol.clone().multiplyScalar(0.68);
+  const outfitCol = new THREE.Color(state.outfit);
+  const outfitShade = outfitCol.clone().multiplyScalar(0.62);
+  applyCatAppearance(avatar.vrm, avatar.appearance, {
+    key: 'custom',
+    label: (curCat?.nickname || '自訂貓咪') + '（即時調色）',
+    hair: state.colors.base,
+    hairShade: '#' + hairShade.getHexString(),
+    iris: state.eye,
+    tops: state.outfit,
+    topsShade: '#' + outfitShade.getHexString(),
+    shoes: '#38302c',
+    tail: state.colors.base,
+    tailTip: state.colors.second,
+  }, avatar.tail);
+}
+
+// ---------- 情緒控制與動作聯動 ----------
+const EMO_MOTIONS = { happy: 'happy', surprised: 'wave', relaxed: 'nod' };
+function setEmotion(name, { motion = true, durationMs = 4500 } = {}) {
+  const valid = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'neutral'].includes(name) ? name : 'neutral';
+  if (avatar?.vrm) emoteCtrl.setEmotion(avatar.vrm, valid, { durationMs });
+  if (motion && EMO_MOTIONS[valid] && avatar?.motion) avatar.motion.play(EMO_MOTIONS[valid]);
+}
+
+// ---------- 摸頭／戳身體分區互動 ----------
+const raycaster = new THREE.Raycaster();
+const PET_HEAD = ['呼嚕呼嚕～被摸頭好舒服喵', '再摸一下嘛～最喜歡你了', '喵嗚～頭頂癢癢的，好開心'];
+const PET_BODY = ['喵！突然戳我，嚇一跳啦', '嘿嘿，要陪我玩嗎？', '喵？找我有什麼事呀～'];
+const petV1 = new THREE.Vector3(), petV2 = new THREE.Vector3();
+window.__catmasterPet = { log: [] };
+
+function petThreshold() {
+  const hum = avatar?.vrm?.humanoid;
+  const head = hum?.getRawBoneNode?.('head'), neck = hum?.getRawBoneNode?.('neck');
+  if (head) {
+    head.getWorldPosition(petV1);
+    if (neck) { neck.getWorldPosition(petV2); return (petV1.y + petV2.y) / 2; }
+    return petV1.y - 0.04 * heightScale();
+  }
+  return BASE_HEIGHT * heightScale() * 0.80;
+}
+
+function petReact(zone, y, th) {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const line = zone === 'head' ? pick(PET_HEAD) : pick(PET_BODY);
+  if (zone === 'head') { setEmotion('happy', { motion: false }); avatar?.motion?.play('nod'); }
+  else { setEmotion('surprised', { motion: false }); avatar?.motion?.play('wave'); }
+  window.__catmasterPet.log.push({
+    t: Math.round(performance.now()), zone, y: +y.toFixed(3), threshold: +th.toFixed(3),
+    line, emotion: emoteCtrl.activeEmotion, motion: avatar?.motion?.current || null,
+  });
+  speak(line, { cls: 'pet', kind: 'pet' });
+}
+
+canvas.addEventListener('click', (e) => {
+  if (!avatar?.vrm) return;
+  const r = canvas.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hits = raycaster.intersectObject(holder, true);
+  if (!hits.length) return;
+  markActivity();
+  const y = hits[0].point.y, th = petThreshold();
+  petReact(y >= th ? 'head' : 'body', y, th);
+});
+
+// ---------- 單幀更新迴圈（120Hz 穩定，絕不累加轉圈） ----------
+function stepFrame(dt) {
+  if (!avatar?.vrm) return;
+  const vrm = avatar.vrm;
+  const isSpeakingNow = player.speaking || speaking;
+
+  // 1. VRMA 動作更新＋安全視線疊加（先還原再 mixer 再疊加）
+  const mp = avatar.motion;
+  if (mp) {
+    if ($('autoTalk')?.checked && motionBase === 'idle') {
+      mp.setBase(isSpeakingNow ? 'talk' : 'idle');
+    }
+    mp.setLook(pointer.x * 0.28, -pointer.y * 0.16);
+    mp.update(dt);
+  }
+
+  // 2. AIRI 自動眨眼與情緒控制
+  emoteCtrl.apply(vrm, isSpeakingNow);
+  blinkCtrl.update(vrm, dt, { suppress: emoteCtrl.suppressesBlink });
+
+  // 3. wLipSync 實時母音嘴型（或靜音音節回退）
+  const w = player.getWeights(dt);
+  if (vrm.expressionManager) {
+    for (const v of VRM_VOWELS) {
+      if (vrm.expressionManager.getExpression(v)) {
+        vrm.expressionManager.setValue(v, w[v]);
+      }
+    }
+  }
+
+  // 4. AIRI 眼球追視＋微跳視（使用 VRM 原生 vrm.lookAt）
+  const head = vrm.humanoid?.getNormalizedBoneNode('head');
+  if (head) {
+    head.getWorldPosition(headWorldPos);
+    lookAtWorld.set(
+      headWorldPos.x + pointer.x * 1.15,
+      headWorldPos.y + 0.04 + pointer.y * 0.55,
+      headWorldPos.z + 1.8
+    );
+    saccadeCtrl.update(vrm, lookAtWorld, dt, curPalette?.catDna?.temperament || 'gentle');
+  }
+
+  // 5. 獨立彈簧貓尾柔和擺動＋男生素體獨立 3D 貓耳微抖（含氣質連動）
+  if (avatar.tail) {
+    const walking = mp?.current === 'walk';
+    const happy = emoteCtrl.activeEmotion === 'happy' || mp?.current === 'happy';
+    avatar.tail.update(dt, {
+      speaking: isSpeakingNow,
+      emotion: emoteCtrl.activeEmotion,
+      motion: mp?.current || 'idle',
+      energy: walking ? 1.5 : 1.0,
+      happy,
+    });
+  }
+  if (avatar.ears) {
+    avatar.ears.update(dt, emoteCtrl.activeEmotion);
+  }
+
+  // 6. VRM 原生更新（含 46 節 SpringBone 頭髮與裙擺物理）
+  vrm.update(dt);
+}
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  if (autoLoopPaused) return;
+  const dt = Math.min(0.05, clock.getDelta());
+  stepFrame(dt);
+  positionBubble();
+  aaa.render();
+});
+
+// ---------- 對話泡泡定位 ----------
+const bubV = new THREE.Vector3();
+function positionBubble() {
+  const b = $('bubble');
+  if (!b || b.hidden || !avatar?.vrm) return;
+  const head = avatar.vrm.humanoid?.getRawBoneNode?.('head') || avatar.vrm.humanoid?.getNormalizedBoneNode?.('head');
+  if (!head) return;
+  head.getWorldPosition(bubV);
+  bubV.y += 0.28 * heightScale();
+  bubV.project(camera);
+  const r = canvas.getBoundingClientRect();
+  const x = THREE.MathUtils.clamp((bubV.x * 0.5 + 0.5) * r.width, 90, Math.max(90, r.width - 90));
+  const y = THREE.MathUtils.clamp((-bubV.y * 0.5 + 0.5) * r.height, 48, Math.max(48, r.height - 80));
+  b.style.left = Math.round(x) + 'px';
+  b.style.top = Math.round(y) + 'px';
+}
+
+// ---------- 語音播放與 wLipSync 對嘴 ----------
+let bubbleTimer = 0, speakSeq = 0;
+function log(cls, text) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = (cls === 'me' ? '你：' : cls === 'sys' ? '系統：' : '貓人：') + text;
+  $('log').appendChild(d);
+  $('log').scrollTop = 1e6;
+}
+
+function lipStatus(info, note) {
+  const el = $('lipInfo'); if (!el) return;
+  if (note) { el.textContent = note; return; }
+  el.textContent = '對嘴：wLipSync WASM（' + (info.voice || '音訊檔') + '・長度 ' + info.durationSec + 's・解碼 ' + info.decodeMs + 'ms）';
+}
+
+async function playVoice(arrayBuffer, voice, text, { silent = false } = {}) {
+  const b = $('bubble');
+  if (text) { clearTimeout(bubbleTimer); b.textContent = text; b.hidden = false; }
+  const info = await player.playSpeech(arrayBuffer, {
+    voice,
+    silent,
+    onstart: (i) => { speaking = true; lipStatus(i); window.__catmasterLip.last = i; },
+    onend: () => { speaking = false; if (text) bubbleTimer = setTimeout(() => (b.hidden = true), 1800); },
+  });
+  return info;
+}
+
+function speak(text, opts = {}) {
+  const b = $('bubble');
+  clearTimeout(bubbleTimer);
+  b.className = opts.cls || '';
+  b.textContent = text;
+  b.hidden = false;
+  log('bot', text);
+
+  const done = () => { speaking = false; bubbleTimer = setTimeout(() => (b.hidden = true), 1800); };
+  const seq = ++speakSeq;
+  player.stop();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  // CR-0031：主人正在語音輸入時不打擾（barge-in），只顯示文字泡泡
+  if (window.__catmasterVoice?.state === 'recording') { speaking = false; return; }
+
+  if ($('tts')?.checked && !voicePrefs.muted && window.catmaster?.tts) {
+    window.catmaster.tts(text, { voice: voicePrefs.name, rate: voicePrefs.rate, gender: curCat?.gender || curGender || state.gender || 'female', ageStage: curPalette?.catDna?.ageStage || 'young' }).then((r) => {
+      if (seq !== speakSeq) return;
+      if (!r?.ok) throw new Error(r?.error || 'TTS 失敗');
+      return playVoice(r.wav.buffer.slice(r.wav.byteOffset, r.wav.byteOffset + r.wav.byteLength), r.voiceLabel || r.voice, text);
+    }).catch((err) => {
+      if (seq !== speakSeq) return;
+      console.warn('[lipsync] 系統 TTS 失敗，改用音節回退：', err.message);
+      lipStatus(null, '對嘴：系統 TTS 失敗，改用音節回退（' + err.message + '）');
+      speakFallback(text, done);
+    });
+    return;
+  }
+  speakFallback(text, done);
+}
+
+function speakFallback(text, done) {
+  const estMs = Math.max(900, 350 + String(text || '').length * 145);
+  player.startTextFallback(text, estMs);
+  if ($('tts')?.checked && !voicePrefs.muted && 'speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW'; u.pitch = 1.3; u.rate = 1.05;
+    const v = speechSynthesis.getVoices().find((x) => /zh[-_]TW/i.test(x.lang)) || speechSynthesis.getVoices().find((x) => /^zh/i.test(x.lang));
+    if (v) u.voice = v;
+    u.onstart = () => (speaking = true);
+    u.onend = () => { player.stop(); done(); };
+    u.onerror = () => { player.stop(); done(); };
+    speaking = true;
+    speechSynthesis.speak(u);
+  } else {
+    speaking = true;
+    setTimeout(() => { player.stop(); done(); }, estMs);
+  }
+}
+
+function stopSpeaking() {
+  ++speakSeq;
+  try { player.stop(); } catch {}
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {}
+  speaking = false;
+}
+$('voiceFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  ++speakSeq; if ('speechSynthesis' in window) speechSynthesis.cancel();
+  try { await playVoice(await f.arrayBuffer(), f.name, null); }
+  catch (err) { lipStatus(null, '對嘴：無法播放這個檔案（' + err.message + '）'); }
+};
+
+window.__catmasterLip = {
+  get viseme() { return player.dominantViseme(); },
+  get mode() { return player.mode; },
+  get weights() { return { ...player.weights }; },
+  get peaks() { return { ...player.peaks }; },
+  last: null,
+  playVoice,
+};
+
+// ---------- AI 對話（完整保留本機免費 MLX AI 引擎＋獨立對話記憶） ----------
+const chat = new LlmChat(window.catmaster?.llm ? { chat: (req) => window.catmaster.llm.chat(req) } : null);
+let aiCfg = null, charProfile = null;
+window.__catmasterChat = { last: null, turns: 0, history: () => chat.history.slice(), get busy() { return chat.busy; } };
+
+function setChatStatus(msg, kind, withBtn) {
+  const el = $('chatStatus'); if (!el) return;
+  el.hidden = !msg; el.className = kind || ''; el.textContent = '';
+  if (!msg) return;
+  if (kind === 'busy' && withBtn === 'cancel') {
+    const sp = document.createElement('span'); sp.className = 'dots'; sp.textContent = msg; el.appendChild(sp);
+    const b = document.createElement('button'); b.id = 'chatStatusCancel'; b.textContent = '取消'; b.onclick = () => cancelChat(); el.appendChild(b); return;
+  }
+  el.textContent = msg;
+  if (withBtn) {
+    if (withBtn === 'engine' && window.catmaster?.localLlm) { const e = document.createElement('button'); e.textContent = '啟動本機免費 AI'; e.onclick = () => engineStart(); el.appendChild(e); }
+    const b = document.createElement('button'); b.textContent = '打開 AI 設定'; b.onclick = () => openDrawer('ai'); el.appendChild(b);
+  }
+}
+
+function friendlyError(r) {
+  if (r.code === 'offline') return '連不上 AI：' + r.error + '。' + (aiCfg?.preset === 'mlx' ? '可以按「啟動本機免費 AI」一鍵開啟。' : '請在「AI 設定」確認端點或先啟動本機 LLM。');
+  if (r.code === 'unavailable') return 'AI 對話只在桌面版可用。';
+  if (r.code === 'busy') return r.error;
+  return 'AI 回覆失敗：' + r.error;
+}
+
+function chatCfg() {
+  const c = { ...(aiCfg || {}) };
+  if (curCat?.nickname) c.charName = curCat.nickname;
+  if (curCat?.persona) c.persona = curCat.persona;
+  // CR-0031：把這隻貓的長期記憶（主人稱呼／喜好／事件）帶進 system prompt
+  if (MEM.facts.length) c.memory = MEM.facts.map((f) => '- ' + (MEM.kinds[f.kind] || '記憶') + '：' + f.text).join('\n').slice(0, 1300);
+  return c;
+}
+function setThinking(v) { $('chatSend').hidden = v; $('chatCancel').hidden = !v; if (v) setChatStatus('貓咪思考中', 'busy', 'cancel'); }
+function cancelChat() { if (chat.cancel()) window.__catmasterChat.cancelled = (window.__catmasterChat.cancelled || 0) + 1; }
+function persistChat() { if (curCat?.id && window.catmaster?.library) window.catmaster.library.saveChat(curCat.id, chat.history).catch(() => {}); }
+
+function renderHistory(pending) {
+  const list = $('chList'); if (!list) return;
+  const items = chat.history.map((m) => {
+    const mm = m.role === 'assistant' ? String(m.content).match(/^\[(\w+)\]\s*([\s\S]*)$/) : null;
+    return { role: m.role, text: mm ? mm[2] : m.content, emo: mm ? mm[1] : null };
+  });
+  if (pending) items.push({ role: 'user', text: pending, pending: true });
+  const EMO_ZH = { happy: '開心', surprised: '驚訝', relaxed: '放鬆', sad: '難過', angry: '生氣', neutral: '平靜' };
+  list.innerHTML = items.length
+    ? items.map((it) => '<div class="m ' + it.role + '">' + esc(it.text) + (it.emo ? '<span class="e">' + (EMO_ZH[it.emo] || it.emo) + '</span>' : '') + '</div>').join('')
+    : '<div class="empty">還沒有對話，跟' + esc(curCat?.nickname || '貓咪') + '說說話吧！</div>';
+  list.scrollTop = 1e6;
+  $('chHistName').textContent = curCat?.nickname || charProfile?.nickname || '貓咪';
+  $('chHistCount').textContent = Math.floor(chat.history.length / 2) + '／10 輪';
+}
+
+async function sendChat(text) {
+  const t = String(text || '').trim(); if (!t) return;
+  markActivity();
+  log('me', t);
+  // CR-0031：先以本機規則抽取長期記憶並寫入本機收藏櫃，再帶入這次回覆的 system prompt（主人稱呼／喜好／不喜歡／事件）
+  await learnFromUserMessage(t);
+  if (!window.catmaster?.llm) {
+    setEmotion('happy');
+    speak('喵～我聽見你說「' + t.slice(0, 20) + '」了！在桌面版就能接上本機免費 AI 跟你長聊喔。');
+    return;
+  }
+  setThinking(true);
+  renderHistory(t);
+  const r = await chat.send(t, chatCfg());
+  setThinking(false);
+  if (r.ok) {
+    setChatStatus('');
+    window.__catmasterChat.last = r;
+    window.__catmasterChat.turns++;
+    setEmotion(r.emotion || 'neutral');
+    speak(r.reply || r.text);
+    renderHistory();
+    persistChat();
+  } else if (r.cancelled) {
+    setChatStatus('已取消這次回覆。', 'warn');
+    renderHistory();
+  } else {
+    setChatStatus(friendlyError(r), 'err', r.code === 'offline' && aiCfg?.preset === 'mlx' ? 'engine' : true);
+    renderHistory();
+  }
+}
+
+$('chatSend').onclick = () => { const t = $('chatInput').value; $('chatInput').value = ''; sendChat(t); };
+$('chatCancel').onclick = cancelChat;
+$('chatInput').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('chatSend').click(); } };
+$('chatHistBtn').onclick = () => { $('chatHist').hidden = !$('chatHist').hidden; renderHistory(); };
+$('chClose').onclick = () => ($('chatHist').hidden = true);
+$('chClear').onclick = () => { chat.reset(); persistChat(); renderHistory(); };
+$('send').onclick = () => { const t = $('say').value; $('say').value = ''; sendChat(t); };
+$('say').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('send').click(); } };
+
+// ---------- CR-0031：本機長期結構化記憶（規則抽取＋可選 LLM 整理；每隻貓獨立） ----------
+const MEM = {
+  facts: [], catId: null, kinds: { owner: '主人稱呼', preference: '主人喜歡', dislike: '主人不喜歡', catName: '貓咪名字', persona: '個性設定', event: '重要事件', fact: '其他事實' },
+  lastExtracted: [],
+};
+const memApi = window.catmaster?.library?.memory;
+
+/** 純函式：從主人說的一句話抽取可長期記住的事實（通用中文句型，不用 LLM、零成本、即時） */
+function extractMemoryRules(raw, source = 'chat') {
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  const out = []; const seen = new Set();
+  const add = (kind, fact, src = source) => {
+    const f = String(fact || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const key = f.replace(/[，。,.!?！？、\s]/g, '').toLowerCase();
+    if (!f || seen.has(key)) return; seen.add(key); out.push({ kind, text: f, source: src });
+  };
+  const clean = (x) => String(x || '').replace(/^[「『（(]+|[」』）)]+$/g, '').trim();
+  let m;
+  // 主人希望被怎麼稱呼
+  if ((m = /(?:你可以叫我|你以後叫我|你就叫我|叫我)([^\s，。,.!！?？]{1,10}?)(?:就好|吧|喔|哦|啦|呦|就行)/.exec(text))) add('owner', '主人希望被稱為「' + clean(m[1]) + '」', 'user');
+  else if ((m = /我(?:的名字)?叫([^\s，。,.!！?？]{1,12})/.exec(text)) && !/^(你|牠|他|她)/.test(m[1])) add('owner', '主人的名字是「' + clean(m[1]) + '」', 'user');
+  // 貓咪（桌面這隻）的名字
+  if ((m = /(?:你就叫|你以後叫|你的名字(?:是|叫)|幫你取名(?:叫)?|幫你取叫)([^\s，。,.!！?？]{1,10})/.exec(text))) add('catName', '主人幫你取名為「' + clean(m[1]) + '」');
+  // 不喜歡／怕（先於喜歡判斷）
+  const dislikes = []; const dislikeRe = /(?:^|[，。,.!！?？；;\s])(?:我)?(?:很|超|最|特別|比較|蠻|也|真的)?(?:不喜歡|不愛|討厭|最怕|很怕|怕|不敢吃|不吃)([^，。,.!！?？；;]{1,24})/g;
+  while ((m = dislikeRe.exec(text))) dislikes.push(m[1]); dislikes.forEach((x) => add('dislike', '主人不喜歡／怕' + clean(x)));
+  // 喜歡／愛吃／興趣
+  const likes = []; const likeRe = /我(?:很|超|最|特別|比較|蠻|也|真的|超愛|最愛)?(?:喜歡|愛吃|愛喝|愛看|愛玩|愛聽|熱愛)([^，。,.!！?？；;]{1,24})/g;
+  while ((m = likeRe.exec(text))) likes.push(m[1]); likes.forEach((x) => { const v = clean(x); if (/^(你|妳|牠|這隻|貓咪|貓|說|聽你)/.test(v)) return; add('preference', '主人喜歡' + v); });
+  // 生日／重要事件（含日期）
+  if ((m = /我的生日(?:是|在)?([^，。,.!！?？]{2,16})/.exec(text))) add('event', '主人的生日是' + clean(m[1]), 'user');
+  const evRe = /((?:今天|明天|後天|大後天|下週|下禮拜|下個月|這週|這禮拜|週[一二三四五六日天]|星期[一二三四五六日天]|[0-9零一二三四五六七八九十]+月[0-9零一二三四五六七八九十]+[日號])[^，。,.!！?？]{0,10}?(?:生日|考試|面試|開會|開刀|報告|比賽|旅行|出國|看醫生|回診|約會|紀念日|搬家|到職|畢業|聚餐|運動會))/g;
+  while ((m = evRe.exec(text)) && out.length < 8) add('event', '主人提到：' + clean(m[1]), 'user');
+  // 工作／身分／居住
+  if ((m = /我(?:現在|目前)?在([^，。,.!？]{2,18}?)(?:工作|上班|念書|讀書|上學|實習)/.exec(text))) add('fact', '主人在' + clean(m[1]) + '工作／念書', 'user');
+  if ((m = /我的職業是([^，。,.!？]{1,16})/.exec(text)) || (m = /我是(?:一位|一個|一名)?([^，。,.!？]{1,14}?(?:工程師|設計師|老師|醫生|護理師|學生|畫家|作家|廚師|攝影師|上班族|主管|經理|研究生|自由業))/.exec(text))) add('fact', '主人的職業是' + clean(m[1]), 'user');
+  // 主人的寵物
+  if ((m = /我(?:的)?(?:貓|寵物|小貓|貓咪|狗狗|狗)(?:叫|名字(?:是|叫))([^\s，。,.!！?？]{1,10})/.exec(text))) add('fact', '主人的寵物名字是「' + clean(m[1]) + '」', 'user');
+  // 主人明確要求記住
+  if ((m = /(?:記住|請記住|要記得|幫我記得)([^。!！?？]{2,50})/.exec(text)) && !/^(了|喔|哦|啦|吧)/.test(m[1])) add('fact', clean(m[1]), 'user');
+  return out.slice(0, 6);
+}
+
+function renderMemory() {
+  const list = $('memList'); if (!list) return;
+  if ($('memCatName')) $('memCatName').textContent = curCat?.nickname || '（尚未選擇貓咪）';
+  if ($('memInfo')) $('memInfo').textContent = MEM.facts.length ? '共 ' + MEM.facts.length + ' 筆（上限 80 筆；對話時自動帶入 system prompt，貓咪會自然運用）' : '還沒有記憶。聊天時提到「我叫…」「我喜歡…」「明天要…」會自動記住，也可以在下面手動新增。';
+  list.innerHTML = MEM.facts.length
+    ? MEM.facts.map((f) => '<div class="mem-item" data-mem-id="' + esc(f.id) + '"><span class="mem-kind">' + esc(MEM.kinds[f.kind] || '記憶') + '</span><span class="mem-text">' + esc(f.text) + '</span><button data-mem-del="' + esc(f.id) + '" title="刪除這筆記憶">✕</button></div>').join('')
+    : '<div class="empty">（尚無長期記憶）</div>';
+}
+function setMemoryFacts(facts) { MEM.facts = Array.isArray(facts) ? facts : []; renderMemory(); }
+async function loadMemory(id) {
+  MEM.catId = id || null;
+  if (!id || !memApi) { setMemoryFacts([]); return []; }
+  const r = await memApi.get(id).catch(() => null);
+  if (MEM.catId === id) setMemoryFacts(r?.ok ? r.facts : []);
+  return MEM.facts;
+}
+async function learnFromUserMessage(text) {
+  const facts = extractMemoryRules(text);
+  MEM.lastExtracted = facts;
+  window.__catmasterMemory.lastExtracted = facts;
+  if (!facts.length || !curCat?.id || !memApi) return facts;
+  const r = await memApi.add(curCat.id, facts).catch(() => null);
+  if (r?.ok) { setMemoryFacts(r.facts); curCat.memoryCount = r.facts.length; if (r.addedCount > 0) window.__catmasterMemory.added += r.addedCount; }
+  return facts;
+}
+if ($('memList')) $('memList').onclick = async (e) => {
+  const b = e.target.closest('[data-mem-del]'); if (!b || !curCat?.id || !memApi) return;
+  const r = await memApi.remove(curCat.id, b.dataset.memDel).catch(() => null);
+  if (r?.ok) { setMemoryFacts(r.facts); curCat.memoryCount = r.facts.length; }
+};
+if ($('memAdd')) $('memAdd').onclick = async () => {
+  const t = ($('memText')?.value || '').trim(); if (!t) return;
+  if (!curCat?.id || !memApi) { if ($('memInfo')) $('memInfo').textContent = '請先選擇一隻貓咪，再新增記憶。'; return; }
+  const r = await memApi.add(curCat.id, [{ kind: $('memKind')?.value || 'fact', text: t, source: 'manual' }]).catch(() => null);
+  if (r?.ok) { $('memText').value = ''; setMemoryFacts(r.facts); curCat.memoryCount = r.facts.length; }
+};
+if ($('memClear')) $('memClear').onclick = async () => {
+  if (!curCat?.id || !memApi) return;
+  const r = await memApi.clear(curCat.id).catch(() => null);
+  if (r?.ok) { setMemoryFacts([]); curCat.memoryCount = 0; }
+};
+// 可選：用目前設定的 LLM 把最近對話整理成幾條長期記憶（失敗時不影響規則記憶）
+if ($('memDigest')) $('memDigest').onclick = async () => {
+  const info = $('memInfo'); if (!curCat?.id || !memApi) return;
+  if (!window.catmaster?.llm) { if (info) info.textContent = 'AI 整理只在桌面版可用。'; return; }
+  if (!chat.history.length) { if (info) info.textContent = '這隻貓還沒有對話可以整理。'; return; }
+  if (info) info.textContent = '⏳ 正在用 AI 整理最近對話…';
+  const lines = chat.history.slice(-16).map((x) => (x.role === 'user' ? '主人：' : '貓咪：') + String(x.content).replace(/^\[\w+\]\s*/, '').slice(0, 200)).join('\n');
+  const r = await window.catmaster.llm.chat({ messages: [
+    { role: 'system', content: '你是記憶整理助手。只輸出 0–5 行，每行格式「kind|事實」，kind 只能是 owner/preference/dislike/catName/persona/event/fact。只記錄主人長期有效的事實（稱呼、喜好、不喜歡、重要事件、身分），不要記錄閒聊、不要輸出解釋。' },
+    { role: 'user', content: '以下是主人與桌面貓咪的對話：\n' + lines },
+  ], maxTokens: 220, temperature: 0.2 }).catch(() => null);
+  if (!r?.ok) { if (info) info.textContent = '⚠ AI 整理失敗：' + (r?.error || '未知錯誤'); return; }
+  const facts = String(r.content || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf('|'); if (i < 0) return null; const k = l.slice(0, i).trim(); const tx = l.slice(i + 1).trim(); return MEM.kinds[k] && tx.length >= 2 ? { kind: k, text: tx.slice(0, 120), source: 'llm' } : null; }).filter(Boolean).slice(0, 5);
+  if (!facts.length) { if (info) info.textContent = 'AI 沒有找到新的長期記憶。'; return; }
+  const rr = await memApi.add(curCat.id, facts).catch(() => null);
+  if (rr?.ok) { setMemoryFacts(rr.facts); curCat.memoryCount = rr.facts.length; if (info) info.textContent = '✔ AI 整理完成，新增 ' + (rr.addedCount || 0) + ' 筆（共 ' + rr.facts.length + ' 筆）'; }
+};
+window.__catmasterMemory = { get facts() { return MEM.facts; }, lastExtracted: [], added: 0, extract: extractMemoryRules, load: loadMemory, add: learnFromUserMessage };
+
+// ---------- CR-0031：本機語音輸入（whisper.cpp，100% 本機）＋打斷貓咪語音 ----------
+const VIN = { ready: false, stt: null, voice: null, last: null, errors: [], lastStartError: null };
+const voiceIn = (() => {
+  const api = window.catmaster?.stt;
+  if (!api) return null;
+  return createVoiceInput({
+    api: { status: () => api.status(), transcribe: (wav, o) => api.transcribe(wav, o), cancel: () => api.cancel() },
+    onChange: (st, extra) => {
+      ['mic', 'chatMic'].forEach((id) => {
+        const b = $(id); if (!b) return;
+        b.classList.toggle('recording', st === 'recording');
+        b.classList.toggle('transcribing', st === 'transcribing');
+        b.disabled = st === 'transcribing';
+      });
+      const hud = $('voiceHud'); if (hud) hud.hidden = st !== 'recording';
+      if (st === 'recording') {
+        if (!state.chatOpen) setChatOpen(true);
+        setChatStatus('🎤 正在聆聽…請直接說話；停頓約 1 秒或再按一次麥克風／熱鍵即送出（會自動打斷貓咪說話）', 'busy');
+        log('sys', '🎤 開始聆聽（本機 whisper.cpp，音訊不出這台電腦）');
+      } else if (st === 'transcribing') {
+        setChatStatus('⏳ 本機語音轉寫中…', 'busy');
+      } else if (st === 'idle') {
+        const lvl = $('voiceLevelFill'); if (lvl) lvl.style.width = '0%';
+      }
+    },
+    onLevel: (level) => { const f = $('voiceLevelFill'); if (f) f.style.width = Math.max(3, Math.round(level * 100)) + '%'; },
+    onResult: (r) => {
+      VIN.last = r; window.__catmasterVoice.last = r;
+      window.__catmasterVoice.sessions++;
+      log('sys', '🎤 本機語音（' + r.engineMs + ' ms・whisper.cpp）：' + r.text);
+      $('chatInput').value = ''; $('say').value = '';
+      sendChat(r.text);
+    },
+    onError: (e) => {
+      VIN.errors.push(e); window.__catmasterVoice.errors = VIN.errors;
+      const msg = e?.code === 'nospeech' || e?.code === 'empty' ? '🎤 ' + e.message : '🎤 語音輸入失敗：' + e.message;
+      setChatStatus(msg, 'warn');
+      log('sys', msg);
+    },
+  });
+})();
+window.__catmasterVoice = {
+  last: null, errors: [], sessions: 0, lastStartError: null,
+  get state() { return voiceIn ? voiceIn.state : 'unavailable'; },
+  get log() { return voiceIn ? voiceIn.log : null; },
+  toggle: (source = 'ui') => toggleVoiceInput(source),
+  start: () => toggleVoiceInput('ui'), stop: () => (voiceIn && voiceIn.state === 'recording' ? voiceIn.stop(false, 'user') : { ok: false }),
+  cancel: () => (voiceIn ? voiceIn.cancel() : { ok: false }),
+  status: () => ({ voice: VIN.voice, stt: VIN.stt, ready: VIN.ready }),
+};
+
+async function refreshVoiceStatus() {
+  VIN.stt = await window.catmaster?.stt?.status?.().catch(() => null) || null;
+  VIN.voice = await window.catmaster?.voice?.status?.().catch(() => null) || null;
+  VIN.ready = Boolean(VIN.stt?.ok);
+  const hint = VIN.ready
+    ? '✔ 本機語音轉寫就緒：whisper.cpp（' + VIN.stt.modelName + '）・全域熱鍵 ' + (VIN.voice?.hotkey || 'CommandOrControl+Shift+Space') + (VIN.voice?.hotkeyRegistered === false ? '（註冊失敗，可能被其他程式佔用）' : '') + '。按麥克風或熱鍵開始說話；說話時會自動打斷貓咪語音。'
+    : '⚠ ' + (VIN.stt?.error || '本機語音引擎尚未就緒');
+  if ($('sttInfo')) $('sttInfo').textContent = hint;
+  ['mic', 'chatMic'].forEach((id) => {
+    const b = $(id); if (!b) return;
+    b.disabled = !VIN.ready;
+    b.title = VIN.ready ? '本機語音輸入（whisper.cpp）— 按一下說話，再按一下送出' : (VIN.stt?.error || '本機語音引擎尚未就緒');
+  });
+  return { stt: VIN.stt, voice: VIN.voice, ready: VIN.ready };
+}
+
+async function toggleVoiceInput(source = 'ui') {
+  markActivity();
+  if (!voiceIn || !window.catmaster?.stt) {
+    const msg = '語音輸入只在桌面版可用（瀏覽器預覽沒有本機 whisper.cpp 服務）。';
+    setChatStatus(msg, 'warn'); VIN.lastStartError = msg; return { ok: false, code: 'unavailable', error: msg };
+  }
+  if (voiceIn.state === 'recording') return voiceIn.stop(false, source === 'hotkey' ? 'hotkey' : 'user');
+  if (voiceIn.state === 'transcribing') return { ok: false, code: 'busy' };
+  // barge-in：先打斷貓咪正在播放的語音與尚未完成的 AI 回覆
+  stopSpeaking();
+  if (chat.busy) cancelChat();
+  if (!VIN.ready) await refreshVoiceStatus();
+  if (!VIN.ready) {
+    const msg = VIN.stt?.error || '本機語音引擎尚未就緒';
+    setChatStatus('🎤 ' + msg, 'err'); VIN.lastStartError = msg; return { ok: false, code: 'notinstalled', error: msg };
+  }
+  const mic = await window.catmaster.voice?.ensureMic?.().catch(() => null);
+  if (mic && mic.ok === false) { setChatStatus('🎤 ' + (mic.error || '沒有麥克風權限'), 'err'); VIN.lastStartError = mic.error; return { ok: false, code: 'mic', error: mic.error }; }
+  const r = await voiceIn.start();
+  if (r && r.ok === false) { VIN.lastStartError = r.error || r.code; if (r.code === 'mic') setChatStatus('🎤 ' + (r.error || '無法開啟麥克風'), 'err'); }
+  return r;
+}
+if ($('mic')) $('mic').onclick = () => toggleVoiceInput('ui');
+if ($('chatMic')) $('chatMic').onclick = () => toggleVoiceInput('ui');
+
+// ---------- 外觀微調與即時照片取色 ----------
+$('cBase').oninput = (e) => { state.colors.base = e.target.value; save(); applyManualColorTweaks(); };
+$('cSecond').oninput = (e) => { state.colors.second = e.target.value; save(); applyManualColorTweaks(); };
+$('cAccent').oninput = (e) => { state.colors.accent = e.target.value; save(); applyManualColorTweaks(); };
+$('cEye').oninput = (e) => { state.eye = e.target.value; save(); applyManualColorTweaks(); };
+$('cOutfit').oninput = (e) => { state.outfit = e.target.value; save(); applyManualColorTweaks(); };
+$('pattern').onchange = (e) => { state.pattern = e.target.value; save(); };
+$('height').oninput = (e) => { state.heightCm = +e.target.value; $('heightVal').textContent = state.heightCm + ' cm'; applyScale(); save(); };
+$('body').oninput = (e) => { state.body = +e.target.value; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))]; applyScale(); save(); };
+// CR-0031：統一性別切換（收藏櫃三顆按鈕與進階頁 radio 共用；男／女／中性皆支援並寫回收藏櫃）
+async function switchGender(rawG) {
+  const g = normGender(rawG, null);
+  if (!g) return null;
+  state.gender = g; save();
+  const nextHair = defaultHairForGender(g);
+  const nextOutfit = defaultOutfitForGender(g);
+  const pal = { ...curPalette, gender: g, outfitStyle: nextOutfit, hairStyle: nextHair };
+  await loadModularAvatar(pal, null, nextOutfit, g, nextHair);
+  if (curCat?.id && window.catmaster?.library?.update) {
+    curCat.gender = g; curCat.palette = curPalette;
+    window.catmaster.library.update(curCat.id, { gender: g, palette: curPalette }).then(() => libRefresh()).catch(() => {});
+  }
+  return g;
+}
+document.querySelectorAll('input[name=gender]').forEach((r) => (r.onchange = (e) => switchGender(e.target.value)));
+document.querySelectorAll('[data-gender-btn]').forEach((b) => (b.onclick = () => switchGender(b.dataset.genderBtn)));
+$('bg').onchange = (e) => { state.bg = e.target.value; applyBg(); save(); };
+function applyBg() { document.body.classList.remove('bg-desktop', 'bg-checker', 'bg-plain'); document.body.classList.add('bg-' + state.bg); resize(); }
+
+function syncInputs() {
+  $('cBase').value = state.colors.base; $('cSecond').value = state.colors.second; $('cAccent').value = state.colors.accent;
+  $('cEye').value = state.eye; $('cOutfit').value = state.outfit; $('pattern').value = state.pattern;
+  $('height').value = state.heightCm; $('heightVal').textContent = state.heightCm + ' cm';
+  $('body').value = state.body; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))];
+  const gEl = document.querySelector('input[name=gender][value=' + state.gender + ']');
+  if (gEl) gEl.checked = true;
+  $('bg').value = state.bg;
+}
+
+// 進階頁上傳貓照即時取色（<30ms）
+$('photo').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = async () => {
+    try {
+      $('thumb').src = url; $('thumb').hidden = false;
+      const gPick = $('genGender')?.value;
+      const gender = normGender(gPick, normGender(state.gender));
+      const nick = $('genNick')?.value?.trim() || f.name.replace(/\.[^.]+$/, '').slice(0, 12) || '新貓咪';
+      const bSel = $('genBody')?.value || 'auto';
+    const aSel = $('genAge')?.value || 'auto';
+    const pal = extractCatPaletteFromImage(img, nick, {
+      gender,
+      ...(bSel !== 'auto' ? { bodyBuild: bSel } : {}),
+      ...(aSel !== 'auto' ? { ageStage: aSel } : {}),
+    });
+      $('palette').innerHTML = [pal.primaryColor, pal.secondaryColor, pal.eyeColor, pal.outfit?.main]
+        .map((c) => '<span class="sw" style="background:' + c + '" title="' + c + '"></span>').join('');
+      await loadModularAvatar(pal, pal.label + '・' + (OUTFIT_STYLES[pal.outfitStyle]?.label || ''), pal.outfitStyle, gender);
+      if (window.catmaster?.library?.addPhotoCat) {
+        const r = await window.catmaster.library.addPhotoCat({ nickname: nick, photoPath: f.path || null, palette: pal, gender, coat: pal.coat });
+        if (r?.ok) { curCat = r.cat; await libRefresh(); }
+      }
+      setEmotion('happy');
+      speak('喵！我是' + nick + '，已經照著照片的' + pal.patternLabel + '特徵換上專屬造型囉！');
+    } catch (err) {
+      console.error('[photo upload]', err);
+    } finally {
+      e.target.value = '';
+    }
+  };
+  img.src = url;
+};
+
+// 管線狀態表
+$('pipeline').innerHTML = PIPELINE.map((p) => '<tr><td><span class="st st-' + p.status + '">' + STATUS_LABEL[p.status] + '</span></td><td><b>' + p.name + '</b><br>' + p.tool + '（' + p.license + '）' + (p.note ? '<br><span class="hint">' + p.note + '</span>' : '') + '</td></tr>').join('');
+
+// 手動匯入外部標準分件 VRM
+$('vrmFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    await loadExternalVrm(URL.createObjectURL(f), '外部 VRM：' + f.name);
+    window.catmaster?.profile?.rememberVrmFile(f).then(async () => { await libRefresh(); });
+  } catch (err) { alert('載入 VRM 失敗：' + err.message); }
+};
+$('backToCat').onclick = () => loadModularAvatar(curCat?.palette || inferPaletteKey(curCat), (curCat?.nickname || '橘子') + '・VRoid CC0 分件素體');
+
+// ---------- 📷 匯入新貓咪照片（CR-0022：秒生分件素體，無需等待破網格 3D 生成） ----------
+const GEN = { image: null, images: [], running: false };
+function renderDnaBadgesHtml(pal) {
+  const badges = pal?.dnaBadges || buildDnaBadges(pal || {});
+  return badges.map((b) =>
+    '<span style="display:inline-block;padding:1px 6px;margin:2px 3px 0 0;border-radius:999px;font-size:10.5px;background:rgba(255,255,255,0.11);border:1px solid rgba(255,255,255,0.18)">' +
+    esc(b.icon + ' ' + b.text) + '</span>'
+  ).join('');
+}
+function renderDnaSummaryCard(pal) {
+  const tc = $('genTraitsCard');
+  if (tc && pal) {
+    const sw = [pal.primaryColor, pal.secondaryColor, pal.accentColor, pal.eyeColor, pal.outfit?.main]
+      .filter(Boolean)
+      .map((hex) => '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + hex + ';border:1px solid rgba(255,255,255,.5);vertical-align:middle;margin-right:4px" title="' + hex + '"></span>')
+      .join('');
+    // CR-0032：真實照片毛色拓撲（6×6 色塊馬賽克）＋辨識簽章，讓使用者一眼看到「照片的哪一塊花紋被轉移」
+    const grid = pal.catDna?.coatMap?.grid || pal.identity?.grid || [];
+    const cm = pal.catDna?.coatMap;
+    const mosaic = grid.length >= 36
+      ? '<span title="照片前景毛色拓撲 24×24 → 6×6 色彩馬賽克" style="display:inline-grid;grid-template-columns:repeat(6,1fr);width:50px;height:50px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.4);vertical-align:middle;margin-right:8px;flex:0 0 auto">' +
+        grid.slice(0, 36).map((h) => '<i style="display:block;background:' + esc(h) + '"></i>').join('') + '</span>'
+      : '';
+    const idTxt = cm
+      ? '<span style="display:inline-flex;align-items:center;vertical-align:middle;margin-right:6px">' + mosaic +
+        '<span style="line-height:1.35"><b style="color:#ffe2bd">Coat Identity Map</b><br><span style="opacity:.82;font-size:10px">24×24 真實毛色拓撲・白額 ' + Math.round((cm.blazeRatio || 0) * 100) + '%・已同步投影至髮絲／貓耳／貓尾</span></span></span>'
+      : '';
+    tc.innerHTML = '<b>🧬 Cat DNA＋毛色辨識拓撲：</b><div style="margin:4px 0">' + idTxt + '</div>' +
+      '<div style="margin:3px 0">' + (pal.identity?.source === 'real-photo' ? '<span style="display:inline-block;padding:1px 7px;margin:0 4px 2px 0;border-radius:999px;font-size:10.5px;background:rgba(255,205,130,.18);border:1px solid rgba(255,210,150,.5)">✦ 原照特徵已鎖定</span>' : '') + renderDnaBadgesHtml(pal) + '</div>' +
+      sw + ' <span style="opacity:.85">' + esc(pal.eyeLabel || '') + '・髮型：' + esc(HAIR_STYLES[pal.hairStyle]?.label || '') + '・風格：' + esc(OUTFIT_THEMES[pal.outfitTheme]?.label || OUTFIT_STYLES[pal.outfitStyle]?.label || '') + '</span>';
+    tc.hidden = false;
+  }
+  const box = $('genDnaBox');
+  if (box && pal?.catDna) {
+    box.hidden = false;
+    syncHairSelectOptions(pal.gender || curGender, pal.hairStyle || curHairStyle);
+    if ($('dnaTheme')) $('dnaTheme').value = normalizeOutfitTheme(pal.outfitTheme || curOutfitTheme);
+    if ($('dnaBody')) $('dnaBody').value = normalizeBodyBuild(pal.catDna.bodyBuild, pal.catDna.chubbiness);
+    if ($('dnaAge')) $('dnaAge').value = normalizeAgeStage(pal.catDna.ageStage);
+    if ($('dnaSize')) $('dnaSize').value = pal.catDna.sizeClass || 'medium';
+    if ($('dnaFluff')) $('dnaFluff').value = pal.catDna.furFluff || 'plush';
+    if ($('dnaEar')) $('dnaEar').value = pal.catDna.earShape || 'upright';
+    if ($('dnaTemp')) $('dnaTemp').value = pal.catDna.temperament || 'gentle';
+  }
+}
+function applyLiveDnaTweaks(overrides, { persist = true } = {}) {
+  if (!avatar?.isModular || !avatar?.appearance || !curPalette) return null;
+  const next = applyDnaOverrides(curPalette, overrides);
+  const applied = applyCatAppearance(avatar.vrm, avatar.appearance, next, avatar.tail, avatar.ears, avatar.glasses, avatar.motion);
+  applied.gender = curGender;
+  applied.outfitStyle = curOutfitStyle;
+  curPalette = applied;
+  emoteCtrl.setTemperament?.(applied.catDna?.temperament || 'gentle');
+  renderDnaSummaryCard(applied);
+  if (curCat) {
+    curCat.palette = applied;
+    const hit = LIB.cats.find((c) => c.id === curCat.id);
+    if (hit) hit.palette = applied;
+    renderLib();
+    if (persist && libApi && curCat.id) {
+      libApi.update(curCat.id, { palette: applied }).catch(() => {});
+    }
+  }
+  return applied;
+}
+if ($('genGender')) $('genGender').addEventListener('change', () => {
+  const g = normGender($('genGender').value);
+  syncHairSelectOptions(g, null);
+});
+if ($('dnaHair')) $('dnaHair').onchange = async () => {
+  const h = $('dnaHair').value;
+  if (!curPalette || !HAIR_STYLES[h]) return;
+  const next = { ...curPalette, hairStyle: h };
+  await loadModularAvatar(next, null, curOutfitStyle, curGender, h, curOutfitTheme);
+  if (curCat && libApi && curCat.id) { curCat.palette = curPalette; await libApi.update(curCat.id, { palette: curPalette }).catch(() => {}); renderLib(); }
+};
+if ($('dnaTheme')) $('dnaTheme').onchange = () => {
+  applyLiveDnaTweaks({ outfitTheme: $('dnaTheme').value }, { persist: true });
+};
+['dnaBody', 'dnaAge', 'dnaSize', 'dnaFluff', 'dnaEar', 'dnaTemp'].forEach((id) => {
+  const el = $(id);
+  if (!el) return;
+  el.onchange = () => applyLiveDnaTweaks({
+    bodyBuild: $('dnaBody')?.value,
+    ageStage: $('dnaAge')?.value,
+    sizeClass: $('dnaSize')?.value,
+    furFluff: $('dnaFluff')?.value,
+    earShape: $('dnaEar')?.value,
+    temperament: $('dnaTemp')?.value,
+  });
+});
+if ($('dnaRedistill')) $('dnaRedistill').onclick = () => { if (GEN.images.length) spawnCatFromPhoto(GEN.images.length === 1 ? GEN.images[0] : GEN.images); };
+const genApi = window.catmaster?.pipeline;
+
+async function decodeInfoImage(info) {
+  if (!info?.ok) throw new Error('照片無效');
+  if (!info.preview) throw new Error('無法讀取此照片預覽（請確認檔案格式為 JPG / PNG / WEBP / HEIC）');
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error('圖片解碼失敗：' + (info.name || '照片') + '（請換一張常見 JPG／PNG 照片）'));
+    img.src = info.preview;
+  });
+  return img;
+}
+
+// CR-0031：接受單張或 1–5 張照片（陣列）；多張時以 analyzeCatPhotos 多數決投票＋色彩平均合併
+async function spawnCatFromPhoto(imgInput) {
+  const list = (Array.isArray(imgInput) ? imgInput : [imgInput]).filter((x) => x?.ok).slice(0, 5);
+  if (!list.length) return null;
+  GEN.images = list; GEN.image = list[0];
+  GEN.running = true;
+  try {
+    const thumbs = $('genThumbs');
+    if (thumbs) thumbs.innerHTML = list.map((it, i) => '<img src="' + esc(it.preview || '') + '" alt="貓照 ' + (i + 1) + '" title="' + esc(it.name || ('照片 ' + (i + 1))) + '" />').join('');
+    if ($('genThumb')) { if (list.length === 1) { $('genThumb').hidden = false; $('genThumb').src = list[0].preview || ''; } else $('genThumb').hidden = true; }
+    $('genName').textContent = list.length > 1 ? ('已選擇 ' + list.length + ' 張貓照（多數決投票）') : (list[0].name || '已選擇貓照');
+    $('genRun').disabled = false;
+    $('genStatus').textContent = list.length > 1 ? ('正在逐張蒸餾 ' + list.length + ' 張貓照並投票合併毛色、花紋、瞳色與 Cat DNA…') : '正在去除背景干擾並提取貓咪毛色、花紋、瞳色與性別造型…';
+    $('genBar').style.width = '35%'; $('genPct').textContent = '35%';
+
+    const loaded = [];
+    for (const it of list) loaded.push(await decodeInfoImage(it));
+    const nick = $('genNick').value.trim() || (list[0].name || '新貓咪').replace(/\.[^.]+$/, '').slice(0, 12) || '新貓咪';
+    const gSel = $('genGender')?.value || 'auto';
+    const gender = gSel === 'auto' ? normGender(list[0].gender, 'female') : normGender(gSel);
+    const bSel = $('genBody')?.value || 'auto';
+    const aSel = $('genAge')?.value || 'auto';
+    const hSel = $('genHair')?.value || 'auto';
+    const tSel = $('genTheme')?.value || 'auto';
+    const opts = {
+      gender,
+      ...(bSel !== 'auto' ? { bodyBuild: bSel } : {}),
+      ...(aSel !== 'auto' ? { ageStage: aSel } : {}),
+      ...(hSel !== 'auto' ? { hairStyle: hSel } : {}),
+      ...(tSel !== 'auto' ? { outfitTheme: tSel } : {}),
+    };
+    const pal = loaded.length > 1 ? analyzeCatPhotos(loaded, nick, opts) : extractCatPaletteFromImage(loaded[0], nick, opts);
+
+    $('genBar').style.width = '72%'; $('genPct').textContent = '72%';
+    const idTag = pal.catDna?.coatMap?.grid ? '・毛色拓撲 ' + Math.round((pal.catDna.coatMap.coverage || 0) * 100) + '% 鎖定' : '';
+    $('genStatus').textContent = '正在把照片毛色拓撲投影至髮絲、貓耳與貓尾' + idTag + '…';
+    await loadModularAvatar(pal, pal.label + '・' + (OUTFIT_STYLES[pal.outfitStyle]?.label || '分件素體'), pal.outfitStyle, gender);
+
+    if (window.catmaster?.library?.addPhotoCat) {
+      const r = await window.catmaster.library.addPhotoCat({
+        nickname: nick,
+        photoPath: list[0].path || null,
+        photoPaths: list.map((x) => x.path).filter(Boolean),
+        palette: pal,
+        gender,
+        coat: pal.coat,
+      });
+      if (r?.ok) {
+        curCat = r.cat;
+        await libRefresh();
+        await loadMemory(curCat.id);
+      }
+    }
+
+    renderDnaSummaryCard(pal);
+    window.__catmasterGen = { lastPalette: pal, lastGender: gender, lastImages: list.length, lastVote: pal.vote || null };
+
+    $('genBar').style.width = '100%'; $('genPct').textContent = '100%';
+    const voteTxt = pal.vote && pal.vote.count > 1 ? '・' + pal.vote.note : '';
+    $('genStatus').textContent = '✔ 已依 ' + (list.length > 1 ? list.length + ' 張照片投票' : '照片') + ' 秒生「' + nick + '」（' + (GENDER_ZH[gender] || '') + '・' + pal.patternLabel + voteTxt + '）並收入收藏櫃！';
+    setEmotion('happy');
+    speak('嗨！我是' + nick + '，我已經照著照片的' + pal.patternLabel + '特徵換上專屬造型來找你囉！');
+    return pal;
+  } catch (err) {
+    console.error('[spawnCatFromPhoto]', err);
+    $('genBar').style.width = '0%'; $('genPct').textContent = '0%';
+    $('genStatus').textContent = '⚠ 照片變身失敗：' + (err?.message || String(err));
+    return null;
+  } finally {
+    GEN.running = false;
+  }
+}
+
+if (genApi) {
+  $('genStatus').textContent = 'v1.10.0 已升級：真髮絲幾何層（數千根微管髮絲＋TSL 各向異性雙瓣高光）＋內層髮片壓暗／臉部大綱精簡；沿用毛色拓撲、景深、HDRI 2K、PBR 精調；可選 1–5 張貓照多數決投票！';
+  $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
+  $('genPick').onclick = async () => {
+    if (genApi.pickImages) {
+      const r = await genApi.pickImages({ mode: 'photo', max: 5 });
+      if (r?.ok && r.images?.length) await spawnCatFromPhoto(r.images);
+    } else {
+      const img = await genApi.pickImage({ mode: 'photo' });
+      if (img?.ok) await spawnCatFromPhoto(img);
+    }
+  };
+  $('genRun').onclick = () => { if (GEN.images.length) spawnCatFromPhoto(GEN.images.length === 1 ? GEN.images[0] : GEN.images); };
+  if ($('genGender')) $('genGender').onchange = () => { if (GEN.images.length) spawnCatFromPhoto(GEN.images.length === 1 ? GEN.images[0] : GEN.images); };
+} else {
+  $('genStatus').textContent = '瀏覽器預覽模式：請直接點「進階」頁的上傳照片，或點下方按鈕選圖秒生分件素體。';
+  $('genPick').onclick = () => $('photo').click();
+}
+
+// ---------- 操作列／抽屜／對話列／點擊穿透 ----------
+let curTab = 'lib';
+function setTab(t) {
+  curTab = t;
+  document.querySelectorAll('#panel [data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== t));
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  $('panel').scrollTop = 0;
+}
+function openDrawer(t) { document.body.classList.add('panel-open'); setTab(t || curTab); resize(); }
+function closeDrawer() { document.body.classList.remove('panel-open'); resize(); }
+function toggleDrawer(t) { if (document.body.classList.contains('panel-open') && curTab === t) closeDrawer(); else openDrawer(t); }
+window.__catmasterUi = { openDrawer, closeDrawer, setTab, toggleChat: (v) => setChatOpen(v), switchGender };
+$('tabs').onclick = (e) => { const t = e.target?.dataset?.t; if (t) setTab(t); };
+$('tbLib').onclick = () => toggleDrawer('lib');
+$('tbGen').onclick = () => toggleDrawer('gen');
+$('tbAi').onclick = () => toggleDrawer('ai');
+$('togglePanel').onclick = () => toggleDrawer('adv');
+$('drawerClose').onclick = closeDrawer;
+
+function setChatOpen(v) {
+  state.chatOpen = !!v; save();
+  document.body.classList.toggle('chat-open', state.chatOpen);
+  $('chatbar').hidden = !state.chatOpen;
+  $('engineBar').hidden = !state.chatOpen;
+  if (!state.chatOpen) $('chatHist').hidden = true;
+  $('tbChat').classList.toggle('on', state.chatOpen);
+  if (state.chatOpen) setTimeout(() => $('chatInput').focus(), 50);
+}
+$('tbChat').onclick = () => setChatOpen(!state.chatOpen);
+
+let ignoring = false;
+function setIgnore(v) { if (ignoring === v) return; ignoring = v; window.catmaster?.setIgnoreMouse?.(v); }
+$('clickThrough').checked = state.clickThrough !== false;
+function setClickThrough(v, from) {
+  state.clickThrough = !!v;
+  $('clickThrough').checked = state.clickThrough;
+  save();
+  if (!state.clickThrough) setIgnore(false);
+  if (from !== 'tray') {
+    window.catmaster?.prefs?.set({ clickThrough: state.clickThrough });
+    window.catmaster?.reportUiState?.({ clickThrough: state.clickThrough });
+  }
+}
+$('clickThrough').onchange = (e) => setClickThrough(e.target.checked, 'ui');
+
+const avBox = new THREE.Box3(), avV = new THREE.Vector3();
+let avRect = null, avRectT = 0;
+function avatarScreenRect() {
+  const now = performance.now();
+  if (avRect && now - avRectT < 180) return avRect;
+  if (!avatar?.vrm) return null;
+  avBox.setFromObject(holder);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const r = canvas.getBoundingClientRect();
+  for (let i = 0; i < 8; i++) {
+    avV.set(i & 1 ? avBox.max.x : avBox.min.x, i & 2 ? avBox.max.y : avBox.min.y, i & 4 ? avBox.max.z : avBox.min.z).project(camera);
+    const sx = (avV.x * 0.5 + 0.5) * r.width + r.left, sy = (-avV.y * 0.5 + 0.5) * r.height + r.top;
+    if (sx < x0) x0 = sx; if (sy < y0) y0 = sy; if (sx > x1) x1 = sx; if (sy > y1) y1 = sy;
+  }
+  avRectT = now;
+  avRect = { x0: x0 - 18, y0: y0 - 18, x1: x1 + 18, y1: y1 + 18 };
+  return avRect;
+}
+if (isDesktop && window.catmaster?.setIgnoreMouse) {
+  addEventListener('pointermove', (e) => {
+    if (!state.clickThrough) { setIgnore(false); return; }
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el !== canvas && el !== document.body && el !== $('stage')) { setIgnore(false); return; }
+    const box = avatarScreenRect();
+    const onCat = box && e.clientX >= box.x0 && e.clientX <= box.x1 && e.clientY >= box.y0 && e.clientY <= box.y1;
+    setIgnore(!onCat);
+  });
+}
+
+// ---------- AI 設定頁 ----------
+function fillAiForm(cfg) {
+  aiCfg = cfg;
+  $('aiPreset').value = cfg.preset || 'mlx';
+  $('aiBase').value = cfg.baseUrl || '';
+  $('aiModel').value = cfg.model || '';
+  $('aiName').value = cfg.charName || '';
+  $('aiPersona').value = cfg.persona || '';
+  $('aiKey').value = '';
+  $('aiKey').placeholder = cfg.hasKey ? '（已儲存金鑰，留空表示不修改）' : '本機 LLM 不需要金鑰';
+  $('aiClearKey').hidden = !cfg.hasKey;
+  $('aiHint').textContent = PRESETS[cfg.preset]?.hint || '';
+}
+$('aiPreset').onchange = () => {
+  const p = PRESETS[$('aiPreset').value];
+  if (p) { $('aiBase').value = p.baseUrl; $('aiModel').value = p.model; $('aiHint').textContent = p.hint; }
+};
+$('aiSave').onclick = async () => {
+  if (!window.catmaster?.llm) return;
+  const patch = {
+    preset: $('aiPreset').value, baseUrl: $('aiBase').value.trim(), model: $('aiModel').value.trim(),
+    charName: $('aiName').value.trim(), persona: $('aiPersona').value.trim(),
+  };
+  if ($('aiKey').value.trim()) patch.apiKey = $('aiKey').value.trim();
+  const r = await window.catmaster.llm.setConfig(patch);
+  if (r?.ok) { fillAiForm(r.config); $('aiStatus').textContent = '✔ 已儲存設定'; }
+};
+$('aiClearKey').onclick = async () => {
+  const r = await window.catmaster?.llm?.setConfig({ clearKey: true });
+  if (r?.ok) { fillAiForm(r.config); $('aiStatus').textContent = '已清除金鑰'; }
+};
+$('aiTest').onclick = async () => {
+  if (!window.catmaster?.llm) return;
+  $('aiStatus').textContent = '測試連線中…';
+  const r = await window.catmaster.llm.test();
+  $('aiStatus').textContent = r.ok ? '✔ 連線成功（' + r.ms + ' ms）' : '✖ ' + r.error;
+};
+$('aiReset').onclick = () => { chat.reset(); persistChat(); renderHistory(); $('aiStatus').textContent = '已清空這隻貓的對話記憶'; };
+
+// ---------- 多貓收藏櫃（一鍵熱切換） ----------
+const libApi = window.catmaster?.library;
+const GENDER_ZH = { female: '♀ 女生', male: '♂ 男生', neutral: '◈ 中性' };
+
+function renderLib() {
+  const el = $('libList'); if (!el) return;
+  if (!LIB.cats.length) {
+    el.innerHTML = '<p class="hint">收藏櫃是空的：按「掃描內建三隻貓」或「📷 生成新貓咪」。</p>';
+    return;
+  }
+  el.innerHTML = LIB.cats.map((c) => {
+    const on = c.id === (curCat?.id || LIB.currentId);
+    const ed = LIB.editing === c.id;
+    const pal = c.palette || CAT_PRESETS[c.paletteKey || inferPaletteKey(c)] || CAT_PRESETS.orange;
+    const pMeta = PATTERN_META[pal.patternType] || PATTERN_META.solid;
+    const dots = [pal.primaryColor || pal.hair, pal.secondaryColor || pal.hairShade, pal.eyeColor || pal.iris, pal.outfit?.main || pal.tops]
+      .filter(Boolean).map((hex) => '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + hex + ';border:1px solid rgba(255,255,255,.55);vertical-align:middle;margin-right:3px"></span>').join('');
+    const swatch = '<div class="cc-thumb" style="background:linear-gradient(135deg,' + (pal.primaryColor || pal.hair || '#f7a54a') + ' 50%,' + (pal.outfit?.main || pal.tops || '#3c537a') + ' 50%)"></div>';
+    return '<div class="cat-card' + (on ? ' on' : '') + (c.exists ? '' : ' missing') + '" data-id="' + esc(c.id) + '">' +
+      '<div class="cc-thumbs">' + (c.thumb ? '<img class="cc-thumb" src="' + c.thumb + '" alt="">' : swatch) + (c.photoThumb ? '<img class="cc-photo" src="' + c.photoThumb + '" alt="原始貓照">' : '') + '</div>' +
+      '<div class="cc-body">' +
+      (ed
+        ? '<input class="cc-in-name" value="' + esc(c.nickname) + '" maxlength="20" placeholder="暱稱" />' +
+          '<textarea class="cc-in-persona" rows="2" maxlength="200" placeholder="個性描述">' + esc(c.persona) + '</textarea>' +
+          '<div class="cc-btns"><button data-act="save" class="primary">儲存</button><button data-act="cancel">取消</button></div>'
+        : '<div class="cc-title"><b>' + esc(c.nickname || '未命名貓咪') + '</b>' + (on ? '<span class="cc-on">上桌中</span>' : '') + '</div>' +
+          '<div class="cc-meta">' + esc([c.coat, pMeta.label, GENDER_ZH[c.gender]].filter(Boolean).join('・') || 'VRoid CC0 分件素體') + '</div>' +
+          '<div class="cc-meta" style="margin-top:2px">' + dots + '<span style="opacity:.78;font-size:11px">' + esc((HAIR_STYLES[pal.hairStyle]?.label ? HAIR_STYLES[pal.hairStyle].label + '・' : '') + (OUTFIT_THEMES[pal.outfitTheme]?.label || OUTFIT_STYLES[pal.outfitStyle]?.label || '歐風千金洋裝')) + '</span></div>' +
+          '<div style="margin-top:3px">' + renderDnaBadgesHtml(pal) + '</div>' +
+          '<div style="display:flex;gap:4px;margin-top:5px">' +
+            '<select class="cc-dna-body" data-id="' + esc(c.id) + '" style="flex:1;font-size:11px;padding:2px 4px;border-radius:6px;background:rgba(255,255,255,0.10);color:inherit;border:1px solid rgba(255,255,255,0.2)">' +
+              ['slender','standard','chubby','plump'].map((k) => '<option value="' + k + '"' + (normalizeBodyBuild(pal.catDna?.bodyBuild, pal.catDna?.chubbiness) === k ? ' selected' : '') + '>體型：' + esc(DNA_META.bodyBuild[k].label) + '</option>').join('') +
+            '</select>' +
+            '<select class="cc-dna-age" data-id="' + esc(c.id) + '" style="flex:1;font-size:11px;padding:2px 4px;border-radius:6px;background:rgba(255,255,255,0.10);color:inherit;border:1px solid rgba(255,255,255,0.2)">' +
+              ['kitten','young','middle','senior'].map((k) => '<option value="' + k + '"' + (normalizeAgeStage(pal.catDna?.ageStage) === k ? ' selected' : '') + '>年齡：' + esc(DNA_META.ageStage[k].shortLabel) + '</option>').join('') +
+            '</select>' +
+          '</div>' +
+          (c.persona ? '<div class="cc-persona">' + esc(c.persona) + '</div>' : '') +
+          '<div class="cc-btns"><button data-act="select"' + (on ? ' disabled' : '') + '>' + (on ? '目前上桌' : '切換上桌') + '</button><button data-act="edit">編輯</button><button data-act="remove">移除</button></div>') +
+      '</div></div>';
+  }).join('');
+}
+
+async function libRefresh() {
+  if (!libApi) {
+    // 瀏覽器預覽模式也內建三隻貓熱切換
+    if (!LIB.cats.length) {
+      LIB.cats = Object.values(CAT_PRESETS).map((p) => ({
+        id: 'web_' + p.key, nickname: p.nickname, coat: p.coat, persona: p.persona,
+        renderMode: 'modular', paletteKey: p.key, exists: true,
+      }));
+    }
+    $('libStatus').textContent = '收藏櫃共有 ' + LIB.cats.length + ' 隻貓（預覽模式，點卡片即時熱切換）。';
+    renderLib();
+    return LIB.cats;
+  }
+  const r = await libApi.list();
+  if (r?.ok) {
+    LIB.cats = r.cats || [];
+    LIB.currentId = r.currentId;
+    $('libStatus').textContent = '收藏櫃共有 ' + LIB.cats.length + ' 隻貓（已升級 VRoid CC0 分件素體＋獨立貓尾）。';
+    renderLib();
+  }
+  return LIB.cats;
+}
+
+async function selectCat(id, { greet = true } = {}) {
+  if (LIB.switching) return { ok: false, error: '切換中' };
+  LIB.switching = true;
+  const t0 = performance.now();
+  try {
+    let cat = null, bytes = null, history = [];
+    if (libApi) {
+      const r = await libApi.select(id);
+      if (!r?.ok) { $('libStatus').textContent = '✖ ' + (r?.error || '切換失敗'); return r; }
+      cat = r.cat; bytes = r.bytes; history = r.history || [];
+    } else {
+      cat = LIB.cats.find((c) => c.id === id);
+      if (!cat) return { ok: false, error: '找不到貓咪' };
+    }
+
+    if (cat.renderMode === 'external' && bytes) {
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }));
+      await loadExternalVrm(url, (cat.nickname || '外部 VRM') + '（外部 VRM）');
+    } else {
+      const pal = cat.palette || CAT_PRESETS[cat.paletteKey || inferPaletteKey(cat)] || CAT_PRESETS.orange;
+      await loadModularAvatar(pal, (cat.nickname || pal.nickname) + '・' + (cat.coat || pal.coat || 'VRoid CC0 分件素體'));
+    }
+
+    curCat = cat;
+    LIB.currentId = cat.id;
+    renderDnaSummaryCard(curPalette);
+    chat.history = history.slice();
+    await loadMemory(cat.id);
+    renderHistory();
+    renderLib();
+
+    const ms = Math.round(performance.now() - t0);
+    const rec = { id: cat.id, nickname: cat.nickname, renderMode: cat.renderMode, paletteKey: cat.paletteKey, ms };
+    LIB.lastSwitch = rec;
+    LIB.switches.push(rec);
+    $('libStatus').textContent = '✔ 已切換至「' + (cat.nickname || '貓咪') + '」（耗時 ' + ms + ' ms）';
+    if (greet) {
+      setEmotion('happy', { motion: true });
+      speak('喵～我是' + (cat.nickname || '你的貓咪') + '，我來陪你囉！');
+    }
+    return { ok: true, ...rec };
+  } finally {
+    LIB.switching = false;
+  }
+}
+
+$('libList').onchange = async (e) => {
+  const sel = e.target.closest('select.cc-dna-body, select.cc-dna-age');
+  if (!sel) return;
+  const id = sel.dataset.id;
+  const cat = LIB.cats.find((c) => c.id === id);
+  if (!cat) return;
+  const isBody = sel.classList.contains('cc-dna-body');
+  const patch = isBody ? { bodyBuild: sel.value } : { ageStage: sel.value };
+  const basePal = cat.palette || CAT_PRESETS[cat.paletteKey || inferPaletteKey(cat)] || CAT_PRESETS.orange;
+  const nextPal = applyDnaOverrides(basePal, patch);
+  cat.palette = nextPal;
+  if (curCat?.id === id) {
+    applyLiveDnaTweaks(patch, { persist: true });
+  } else if (libApi) {
+    await libApi.update(id, { palette: nextPal }).catch(() => {});
+    renderLib();
+  } else {
+    renderLib();
+  }
+};
+$('libList').onclick = async (e) => {
+  if (e.target.closest('select')) return;
+  const card = e.target.closest('.cat-card'); if (!card) return;
+  const id = card.dataset.id;
+  const act = e.target.closest('button')?.dataset?.act;
+  if (act === 'edit') { LIB.editing = id; renderLib(); return; }
+  if (act === 'cancel') { LIB.editing = null; renderLib(); return; }
+  if (act === 'save') {
+    const nickname = card.querySelector('.cc-in-name')?.value || '';
+    const persona = card.querySelector('.cc-in-persona')?.value || '';
+    if (libApi) {
+      const r = await libApi.update(id, { nickname, persona });
+      if (r?.ok) { LIB.editing = null; if (curCat?.id === id) curCat = r.cat; await libRefresh(); $('libStatus').textContent = '✔ 已更新「' + r.cat.nickname + '」'; }
+    } else {
+      const c = LIB.cats.find((x) => x.id === id);
+      if (c) { c.nickname = nickname; c.persona = persona; }
+      LIB.editing = null; renderLib();
+    }
+    return;
+  }
+  if (act === 'remove') {
+    const c = LIB.cats.find((x) => x.id === id);
+    if (!SELFTEST && !confirm('把「' + (c?.nickname || '這隻貓') + '」從收藏櫃移除？（只移出清單，不刪磁碟檔案）')) return;
+    if (libApi) {
+      const r = await libApi.remove(id);
+      if (r?.ok) { if (curCat?.id === id) curCat = null; await libRefresh(); $('libStatus').textContent = '已從清單移除'; }
+    }
+    return;
+  }
+  if (act === 'select' || !act) { if (id !== curCat?.id) await selectCat(id); }
+};
+$('libScan').onclick = async () => {
+  if (!libApi) return;
+  const r = await libApi.scanBuiltins();
+  await libRefresh();
+  if (r?.ok) $('libStatus').textContent = '掃描完成：共 ' + r.found.length + ' 隻內建貓咪，新加入 ' + r.added.length + ' 隻';
+};
+$('libImport').onclick = () => { openDrawer('adv'); $('vrmFile').click(); };
+$('libGen').onclick = () => openDrawer('gen');
+// CR-0031：換裝（服裝按鈕／__cm.setWardrobe）後把目前造型寫回收藏櫃並重繪卡片，
+// 修正先前只換 3D 造型、卡片仍顯示舊服裝且重開 App 還原舊造型的問題。
+async function persistCurrentWardrobe() {
+  if (!curCat || !libApi || !curCat.id || !curPalette) return;
+  curCat.gender = curGender;
+  curCat.palette = curPalette;
+  const hit = LIB.cats.find((c) => c.id === curCat.id);
+  if (hit) { hit.gender = curGender; hit.palette = curPalette; }
+  await libApi.update(curCat.id, { gender: curGender, palette: curPalette }).catch(() => {});
+  await libRefresh();
+}
+document.querySelectorAll('[data-outfit-btn]').forEach((b) => {
+  b.onclick = async () => {
+    const st = b.dataset.outfitBtn;
+    if (!st || !avatar?.isModular) return;
+    const pal = { ...curPalette, outfitStyle: st };
+    await loadModularAvatar(pal, null, st);
+    await persistCurrentWardrobe();
+  };
+});
+window.__catmasterLib = { get cats() { return LIB.cats; }, get current() { return curCat; }, get switches() { return LIB.switches; }, get lastSwitch() { return LIB.lastSwitch; }, refresh: libRefresh, select: selectCat };
+
+// ---------- 內建本機免費 AI 引擎（MLX） ----------
+const engApi = window.catmaster?.localLlm;
+const ENG = { status: null, log: [] };
+const ENG_TEXT = { stopped: '未啟動', starting: '啟動中', ready: '就緒', error: '錯誤', stopping: '停止中' };
+function renderEngine(s) {
+  if (!s) return;
+  ENG.status = s;
+  const st = s.state || 'stopped';
+  const txt = '本機免費 AI：' + (ENG_TEXT[st] || st) + (s.model ? '（' + s.model.split('/').pop() + '）' : '');
+  [$('engLamp'), $('ebLamp')].forEach((el) => { if (el) el.className = 'lamp ' + st; });
+  if ($('engText')) $('engText').textContent = txt;
+  if ($('ebText')) $('ebText').textContent = txt;
+  if ($('engMeta')) $('engMeta').textContent = s.error || (st === 'ready' ? '已就緒（127.0.0.1:' + (s.port || 8080) + '）' : '零月費本機離線 AI 引擎');
+  const btnTxt = st === 'ready' || st === 'starting' ? '停止引擎' : '啟動本機免費 AI';
+  if ($('engBtn')) $('engBtn').textContent = btnTxt;
+  if ($('ebBtn')) $('ebBtn').textContent = btnTxt;
+}
+async function engineStart() { if (!engApi) return; const s = await engApi.start(); renderEngine(s); }
+async function engineStop() { if (!engApi) return; const s = await engApi.stop(); renderEngine(s); }
+if ($('engBtn')) $('engBtn').onclick = () => (ENG.status?.state === 'ready' || ENG.status?.state === 'starting' ? engineStop() : engineStart());
+if ($('ebBtn')) $('ebBtn').onclick = () => (ENG.status?.state === 'ready' || ENG.status?.state === 'starting' ? engineStop() : engineStart());
+async function initEngine() {
+  if (!engApi) return;
+  engApi.onStatus?.((s) => renderEngine(s));
+  const s = await engApi.status().catch(() => null);
+  if (s) renderEngine(s);
+}
+window.__catmasterEngine = { get status() { return ENG.status; }, start: engineStart, stop: engineStop };
+
+// ---------- 語音偏好與閒置互動 ----------
+const VOICE = { voices: [] };
+// CR-0031：保留輸入控制器定義的 state/log/toggle 等成員，只追加語音清單與偏好
+try { Object.defineProperties(window.__catmasterVoice, { voices: { get() { return VOICE.voices; }, enumerable: true }, prefs: { get() { return voicePrefs; }, enumerable: true } }); } catch { window.__catmasterVoice = { get voices() { return VOICE.voices; }, get prefs() { return voicePrefs; } }; }
+function renderVoiceRate() { $('voiceRateVal').textContent = voicePrefs.rate + ' 字/分' + (voicePrefs.rate === 190 ? '（預設）' : ''); }
+async function savePrefs(patch) {
+  try {
+    const r = await window.catmaster?.prefs?.set(patch);
+    if (r?.ok) { voicePrefs = r.prefs.voice; IDLE.enabled = r.prefs.idle.enabled; }
+  } catch {}
+}
+async function initVoice() {
+  const pr = window.catmaster?.prefs ? await window.catmaster.prefs.get().catch(() => null) : null;
+  if (pr?.ok) {
+    voicePrefs = pr.prefs.voice;
+    IDLE.enabled = pr.prefs.idle.enabled !== false;
+    if (typeof pr.prefs.clickThrough === 'boolean' && pr.prefs.clickThrough !== state.clickThrough) setClickThrough(pr.prefs.clickThrough, 'tray');
+  }
+  $('voiceRate').value = voicePrefs.rate; renderVoiceRate();
+  $('voiceMute').checked = !!voicePrefs.muted;
+  $('tts').checked = !voicePrefs.muted;
+  $('idleOn').checked = IDLE.enabled;
+  if (window.catmaster?.listVoices) {
+    const r = await window.catmaster.listVoices().catch(() => null);
+    VOICE.voices = r?.voices || [];
+    const aiVoices = VOICE.voices.filter((v) => v.engine === 'kokoro');
+    const sysVoices = VOICE.voices.filter((v) => v.engine !== 'kokoro');
+    let html = '<option value="auto">' + (r?.kokoroReady ? '✨ 自動（AI 自然語音：依貓咪性別自動選女／男聲）' : '自動（中文 Meijia／英文 Samantha）') + '</option>';
+    if (aiVoices.length) {
+      html += '<optgroup label="✨ 本機自然 AI 語音（Kokoro-82M・Apache-2.0）">' +
+        aiVoices.map((v) => '<option value="' + esc(v.name) + '">' + esc(v.label) + '</option>').join('') + '</optgroup>';
+    }
+    if (sysVoices.length) {
+      html += '<optgroup label="系統內建語音（自動回退）">' +
+        sysVoices.map((v) => '<option value="' + esc(v.name) + '">' + esc(v.label) + '</option>').join('') + '</optgroup>';
+    }
+    $('voiceSel').innerHTML = html;
+    if (r?.kokoroReady) {
+      $('voiceInfo').textContent = '✨ 本機自然 AI 語音（Kokoro-82M，Apache-2.0）已就緒：' + aiVoices.length + ' 組 AI 聲線（4 中文女聲＋4 中文男聲＋英文）＋ ' + sysVoices.length + ' 組系統語音回退，全程本機免費不上網。';
+    } else {
+      const zh = sysVoices.filter((v) => /^zh_/.test(v.lang)).length;
+      $('voiceInfo').textContent = '目前使用系統內建語音（' + sysVoices.length + ' 組，中文 ' + zh + ' 組）；安裝 Kokoro-82M 後將自動升級自然 AI 語音。';
+    }
+  } else $('voiceInfo').textContent = '語音清單只在桌面版可用。';
+  $('voiceSel').value = VOICE.voices.some((v) => v.name === voicePrefs.name) ? voicePrefs.name : 'auto';
+}
+$('voiceSel').onchange = () => savePrefs({ voice: { name: $('voiceSel').value } });
+$('voiceRate').oninput = () => { voicePrefs.rate = +$('voiceRate').value; renderVoiceRate(); };
+$('voiceRate').onchange = () => savePrefs({ voice: { rate: voicePrefs.rate } });
+$('voiceMute').onchange = () => { voicePrefs.muted = $('voiceMute').checked; $('tts').checked = !voicePrefs.muted; savePrefs({ voice: { muted: voicePrefs.muted } }); };
+$('voiceTest').onclick = () => speak('喵～你好！我是' + (curCat?.nickname || '你的桌面貓人') + '，語音與 wLipSync 對嘴都正常喔！');
+$('idleOn').onchange = () => { IDLE.enabled = $('idleOn').checked; savePrefs({ idle: { enabled: IDLE.enabled } }); };
+
+// 閒置自主互動
+const IDLE_LINES = ['伸個懶腰～你工作辛苦了喵', '今天也要記得喝水喔～', '喵嗚…好想曬太陽', '有什麼我可以幫忙的嗎？'];
+function idleAct(forceKind) {
+  const kinds = ['nod', 'wave', 'thought', 'thought'];
+  const kind = forceKind || kinds[Math.floor(Math.random() * kinds.length)];
+  const ev = { t: Math.round(performance.now()), kind, idleSec: Math.round((performance.now() - lastActivity) / 1000) };
+  if (kind === 'nod' || kind === 'wave') avatar?.motion?.play(kind);
+  else {
+    const b = $('bubble');
+    if (b.hidden) {
+      const line = IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)];
+      b.className = 'idle'; b.textContent = '💭 ' + line; b.hidden = false;
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(() => { b.hidden = true; b.className = ''; }, 3500);
+      ev.line = line;
+      avatar?.motion?.play('nod');
+    }
+  }
+  IDLE.count++; IDLE.log.push(ev);
+  return ev;
+}
+setInterval(() => {
+  if (!IDLE.enabled || performance.now() < IDLE.next) return;
+  if (player.speaking || speaking || chat.busy || GEN.running || LIB.switching || !avatar?.vrm || !$('bubble').hidden) { scheduleIdle(); return; }
+  idleAct(); scheduleIdle();
+}, 3000);
+window.__catmasterIdle = { get count() { return IDLE.count; }, get log() { return IDLE.log; }, get enabled() { return IDLE.enabled; }, trigger: (k) => idleAct(k) };
+addEventListener('keydown', () => markActivity());
+
+// ---------- 系統列 Tray 指令 ----------
+window.catmaster?.onUiCommand?.((c) => {
+  if (!c) return; markActivity();
+  if (c.cmd === 'open') openDrawer(c.tab || 'lib');
+  else if (c.cmd === 'chat') setChatOpen(true);
+  else if (c.cmd === 'voiceToggle') toggleVoiceInput(c.source || 'tray');
+  else if (c.cmd === 'clickThrough') setClickThrough(!!c.value, 'tray');
+});
+
+// ---------- 初始化啟動 ----------
+async function boot() {
+  syncInputs();
+  applyBg();
+  await pbrTexturesReady;
+  await initEngine();
+  await initVoice();
+  await refreshVoiceStatus().catch(() => null);
+
+  if (window.catmaster?.llm) {
+    const c = await window.catmaster.llm.getConfig().catch(() => null);
+    if (c?.ok) fillAiForm(c.config);
+  }
+
+  const cats = await libRefresh();
+  const target = cats.find((c) => c.id === LIB.currentId) || cats.find((c) => c.paletteKey === 'orange') || cats[0];
+  if (target) {
+    await selectCat(target.id, { greet: !SELFTEST });
+  } else {
+    await loadModularAvatar('orange');
+  }
+  renderHistory();
+  if (state.chatOpen && !SELFTEST) setChatOpen(true);
+  window.__cmReady = true;
+}
+
+// ---------- ?selftest=1 完整離屏驗收掛鉤 ----------
+if (SELFTEST) {
+  window.__aaa = aaa;
+  window.__cm = {
+    THREE, scene, camera, renderer, holder, aaa,
+    getPBR: () => getPBR(),
+    setLook: (p) => aaa.setLook(p),
+    getLook: () => { const s = aaa.getStats(); return { look: s.look, material: s.material, grade: s.grade }; },
+    get avatar() { return avatar; },
+    CAT_PRESETS,
+    MOTIONS,
+    setPaused(v) { autoLoopPaused = !!v; },
+    setBgColor(hex) { scene.background = hex ? new THREE.Color(hex) : null; aaa.setTransparentMode(!hex); aaa.render(); },
+    getRenderStats() { return aaa.getStats(); },
+    setCamera(pos, look, fov = 24) { cameraLocked = true; camera.fov = fov; camera.position.set(pos[0], pos[1], pos[2]); camera.lookAt(look[0], look[1], look[2]); camera.updateProjectionMatrix(); aaa.render(); },
+    setCameraPreset(preset) {
+      if (!avatar?.vrm) return;
+      cameraLocked = true;
+      const head = avatar.vrm.humanoid.getNormalizedBoneNode('head');
+      const hp = new THREE.Vector3();
+      head.getWorldPosition(hp);
+      if (preset === 'fullFront') {
+        camera.fov = 26; camera.position.set(0, 0.96, 4.15); camera.lookAt(0, 0.90, 0);
+      } else if (preset === 'fullLeft45') {
+        camera.fov = 26; camera.position.set(-2.55, 0.92, 2.75); camera.lookAt(0, 0.84, 0);
+      } else if (preset === 'fullRight45') {
+        camera.fov = 26; camera.position.set(2.55, 0.92, 2.75); camera.lookAt(0, 0.84, 0);
+      } else if (preset === 'fullSideBack') {
+        camera.fov = 26; camera.position.set(2.85, 0.88, -2.15); camera.lookAt(0, 0.78, -0.08);
+      } else if (preset === 'fullSideWalk') {
+        camera.fov = 26; camera.position.set(3.15, 0.90, 1.55); camera.lookAt(0, 0.82, -0.05);
+      } else if (preset === 'upperWave') {
+        camera.fov = 26; camera.position.set(0.18, 1.30, 2.55); camera.lookAt(0.0, 1.20, 0);
+      } else if (preset === 'faceClose') {
+        camera.fov = 20; camera.position.set(0, hp.y + 0.05, hp.z + 1.08); camera.lookAt(hp.x, hp.y + 0.045, hp.z);
+      }
+      camera.updateProjectionMatrix();
+      aaa.render();
+    },
+    setPalette(key, outfitStyle = null, gender = null) {
+      return loadModularAvatar(key, null, outfitStyle, gender);
+    },
+    setGender(gender, outfitStyle = null) {
+      const g = normGender(gender);
+      const st = outfitStyle || defaultOutfitForGender(g);
+      return loadModularAvatar({ ...curPalette, gender: g, outfitStyle: st }, null, st, g);
+    },
+    setOutfit(style) {
+      const g = OUTFIT_STYLES[style]?.gender || curGender;
+      return loadModularAvatar({ ...curPalette, gender: g, outfitStyle: style }, null, style, g);
+    },
+    setHairStyle(hairStyle) {
+      const g = HAIR_STYLES[hairStyle]?.gender || curGender;
+      return loadModularAvatar({ ...curPalette, gender: g, hairStyle }, null, curOutfitStyle, g, hairStyle, curOutfitTheme);
+    },
+    setOutfitTheme(outfitTheme) {
+      return applyLiveDnaTweaks({ outfitTheme }, { persist: false });
+    },
+    async setWardrobe({ gender = null, hairStyle = null, outfitStyle = null, outfitTheme = null, palette = null } = {}) {
+      const base = palette || curPalette || CAT_PRESETS.orange;
+      const g = gender || base.gender || curGender;
+      const vrm = await loadModularAvatar({ ...base, gender: g }, null, outfitStyle, g, hairStyle, outfitTheme);
+      await persistCurrentWardrobe();
+      return vrm;
+    },
+    spawnCatFromPhoto,
+    analyzeCatPhoto,
+    analyzeCatPhotos,
+    computeIdentityMatch,
+    decodeCoatMap,
+    rankIdentityMatches,
+    getOutlineInfo: () => avatar?.vrm?.scene?.userData?.__aaaOutline || null,
+    extractMemoryRules,
+    memory: () => window.__catmasterMemory,
+    voice: () => window.__catmasterVoice,
+    toggleVoice: (source) => toggleVoiceInput(source),
+    applyDna: applyLiveDnaTweaks,
+    getDna: () => curPalette?.catDna || null,
+    getPalette: () => curPalette || null,
+    playMotion(id, advanceSec = 0.6) {
+      if (!avatar?.motion) throw new Error('no motion player');
+      avatar.motion.play(id, 0);
+      this.stepSim(advanceSec);
+      return { id, current: avatar.motion.current };
+    },
+    stepSim(seconds, dt = 1 / 60) {
+      const steps = Math.max(1, Math.round(seconds / dt));
+      for (let i = 0; i < steps; i++) stepFrame(dt);
+      aaa.render();
+    },
+    setGaze(dir) {
+      if (!avatar?.vrm) return;
+      const head = avatar.vrm.humanoid.getNormalizedBoneNode('head');
+      const hp = new THREE.Vector3(); head.getWorldPosition(hp);
+      if (dir === 'left') saccadeCtrl.instantLookAt(avatar.vrm, { x: hp.x - 1.1, y: hp.y + 0.04, z: hp.z + 1.4 });
+      else if (dir === 'right') saccadeCtrl.instantLookAt(avatar.vrm, { x: hp.x + 1.1, y: hp.y + 0.04, z: hp.z + 1.4 });
+      else saccadeCtrl.instantLookAt(avatar.vrm, { x: hp.x, y: hp.y + 0.04, z: hp.z + 2.0 });
+      avatar.vrm.update(0.016);
+      aaa.render();
+    },
+    // CR-0031 QA hooks：語音打斷（barge-in）與朗讀狀態
+    speakTest(text) { speak(text); },
+    isSpeaking() { return Boolean(speaking || player.speaking); },
+    stopSpeakingNow() { stopSpeaking(); },
+    setEmotion(name) {
+      emoteCtrl.setEmotion(avatar.vrm, name, { durationMs: 0 });
+      blinkCtrl.forceBlink(avatar.vrm, 0);
+      avatar.vrm.update(0.016);
+      aaa.render();
+    },
+    setBlink(v) {
+      blinkCtrl.forceBlink(avatar.vrm, v);
+      avatar.vrm.update(0.016);
+      aaa.render();
+    },
+    setVowelPose(expr, weight) {
+      for (const v of VRM_VOWELS) avatar.vrm.expressionManager.setValue(v, 0);
+      if (expr) avatar.vrm.expressionManager.setValue(expr, weight);
+      avatar.vrm.update(0.016);
+      aaa.render();
+    },
+    test120HzStability(seconds = 10) {
+      // 極端游標停留 (1, 1) 於 120Hz 模擬 10 秒，確認頭頸不累加轉圈
+      pointer.set(1, 1);
+      const dt = 1 / 120;
+      const steps = Math.round(seconds * 120);
+      let maxHead = 0, maxNeck = 0;
+      for (let i = 0; i < steps; i++) {
+        stepFrame(dt);
+        const a = avatar.motion.getHeadNeckAnglesDeg();
+        if (a.headDeg > maxHead) maxHead = a.headDeg;
+        if (a.neckDeg > maxNeck) maxNeck = a.neckDeg;
+      }
+      pointer.set(0, 0);
+      return { steps, maxHeadDeg: +maxHead.toFixed(2), maxNeckDeg: +maxNeck.toFixed(2) };
+    },
+    async testWLipSync(audioUrl) {
+      const resp = await fetch(audioUrl);
+      const buf = await resp.arrayBuffer();
+      await playVoice(buf, 'Meijia-test', null, { silent: true });
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const tick = () => {
+          stepFrame(1 / 60);
+          aaa.render();
+          if (!player.speaking || performance.now() - t0 > 3200) {
+            player.stop();
+            resolve();
+          } else {
+            requestAnimationFrame(tick);
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+      return { peaks: { ...player.peaks }, info: player.info };
+    },
+    getMeta() {
+      return {
+        isModular: avatar?.isModular,
+        paletteKey: avatar?.paletteKey,
+        hasTail: Boolean(avatar?.tail),
+        tailSegments: avatar?.tail?.pivots?.length || 0,
+        springBoneCount: avatar?.vrm?.springBoneManager?.joints?.size || 0,
+        expressionsCount: Object.keys(avatar?.vrm?.expressionManager?.expressionMap || {}).length,
+        motions: avatar?.motion?.ids || [],
+        catsCount: LIB.cats.length,
+      };
+    },
+  };
+}
+
+boot().catch((err) => {
+  console.error('[CatMaster] Boot error:', err);
+  window.__cmError = String(err?.stack || err);
+});

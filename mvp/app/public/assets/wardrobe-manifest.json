@@ -1,0 +1,322 @@
+{
+  "plugin": {
+    "name": "CatMaster CharacterStudio Modular Wardrobe",
+    "basedOn": "M3-org/CharacterStudio (MIT License, https://github.com/M3-org/CharacterStudio)",
+    "assetLicense": "CC0 1.0 Universal (VRoid Official CC0 Sample Models, commercialUssageName: Allow)",
+    "version": "1.6.0",
+    "neutralNote": "CR-0031：neutral hairTraits/outfitTraits reuse the existing CC0 VRoid bodies with neutral styling; no new third-party assets."
+  },
+  "hairTraits": [
+    {
+      "id": "twintails",
+      "gender": "female",
+      "label": "甜美雙馬尾",
+      "desc": "VRoid CC0 蓬鬆雙馬尾＋內建花紋貓耳",
+      "vrm": "./assets/models/cat_base_female.vrm",
+      "hasBuiltinCatEars": true,
+      "sculptProfile": "none",
+      "tags": [
+        "kitten",
+        "clingy",
+        "plush"
+      ]
+    },
+    {
+      "id": "long_flowing",
+      "gender": "female",
+      "label": "飄逸及腰長髮",
+      "desc": "VRoid CC0 Sendagaya Shino 及腰柔順長直髮＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_female_long.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "none",
+      "tags": [
+        "fluffy",
+        "gentle",
+        "point",
+        "white"
+      ]
+    },
+    {
+      "id": "short_bob",
+      "gender": "female",
+      "label": "俏麗俐落短髮",
+      "desc": "VRoid CC0 Vita 俏麗短波波頭＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_female_bob.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "none",
+      "tags": [
+        "sleek",
+        "playful",
+        "tuxedo",
+        "spotted"
+      ]
+    },
+    {
+      "id": "side_noble",
+      "gender": "female",
+      "label": "優雅名媛側長髮",
+      "desc": "VRoid CC0 Victoria Rubin 不對稱氣質中長髮＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_female_side.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "none",
+      "tags": [
+        "middle",
+        "senior",
+        "cool",
+        "tortoiseshell"
+      ]
+    },
+    {
+      "id": "neat_short",
+      "gender": "male",
+      "label": "清爽貼順短髮",
+      "desc": "VRoid CC0 HairSample_Male 俐落短髮＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_male_casual.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "neat_short",
+      "tags": [
+        "sleek",
+        "playful",
+        "tuxedo",
+        "spotted"
+      ]
+    },
+    {
+      "id": "noble_long",
+      "gender": "male",
+      "label": "貴族中長層次髮",
+      "desc": "VRoid CC0 Sakurada Fumiriya 優雅層次中長髮＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_male_noble.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "noble_long",
+      "tags": [
+        "cool",
+        "point",
+        "white",
+        "blue_gray"
+      ]
+    },
+    {
+      "id": "fluffy_wolf",
+      "gender": "male",
+      "label": "蓬鬆狼尾層次髮",
+      "desc": "VRoid CC0 蓬鬆外翹後頸狼尾層次髮＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_male_noble.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "fluffy_wolf",
+      "tags": [
+        "fluffy",
+        "plush",
+        "tabby",
+        "chubby",
+        "plump"
+      ]
+    },
+    {
+      "id": "gentleman_parted",
+      "gender": "male",
+      "label": "成熟紳士旁分髮",
+      "desc": "VRoid CC0 側分蓬鬆紳士短中髮＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_male_casual.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "gentleman_parted",
+      "tags": [
+        "middle",
+        "senior",
+        "gentle"
+      ]
+    },
+    {
+      "id": "neutral_bob",
+      "gender": "neutral",
+      "label": "中性柔霧短髮",
+      "desc": "VRoid CC0 Vita 俏麗短波波頭（柔和中性剪裁）＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_female_bob.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "none",
+      "tags": [
+        "sleek",
+        "playful",
+        "kitten"
+      ]
+    },
+    {
+      "id": "neutral_wolf",
+      "gender": "neutral",
+      "label": "中性狼尾層次髮",
+      "desc": "VRoid CC0 Sakurada Fumiriya 蓬鬆狼尾層次（中性俐落剪裁）＋立體 3D 貓耳",
+      "vrm": "./assets/models/cat_male_noble.vrm",
+      "hasBuiltinCatEars": false,
+      "sculptProfile": "fluffy_wolf",
+      "tags": [
+        "fluffy",
+        "cool",
+        "gentle"
+      ]
+    }
+  ],
+  "outfitTraits": [
+    {
+      "id": "dress",
+      "gender": "female",
+      "label": "歐風千金洋裝",
+      "desc": "膨袖蕾絲領洋裝＋金邊裙擺（CC0 HairSample_Female）",
+      "vrm": "./assets/models/cat_base_female.vrm",
+      "bakerKind": "dress"
+    },
+    {
+      "id": "blazer",
+      "gender": "female",
+      "label": "學院西裝百褶裙",
+      "desc": "立體翻領西裝外套＋領結＋百褶裙（CC0 Base_Female）",
+      "vrm": "./assets/models/cat_blazer_female.vrm",
+      "bakerKind": "blazer"
+    },
+    {
+      "id": "shino_uniform",
+      "gender": "female",
+      "label": "典雅領飾學院套裝",
+      "desc": "立體 3D 領結配件＋修身剪裁外套＋百褶裙（CC0 Sendagaya Shino）",
+      "vrm": "./assets/models/cat_female_long.vrm",
+      "bakerKind": "blazer"
+    },
+    {
+      "id": "male_blazer",
+      "gender": "male",
+      "label": "學院紳士西裝",
+      "desc": "立體翻領男生西裝外套＋斜紋領帶＋長褲（CC0 Base_Male）",
+      "vrm": "./assets/models/cat_male_blazer.vrm",
+      "bakerKind": "male_blazer"
+    },
+    {
+      "id": "male_casual",
+      "gender": "male",
+      "label": "英倫暖男連帽開襟",
+      "desc": "立體連帽針織休閒外套＋層次內搭＋修身長褲（CC0 HairSample_Male）",
+      "vrm": "./assets/models/cat_male_casual.vrm",
+      "bakerKind": "male_casual"
+    },
+    {
+      "id": "male_noble",
+      "gender": "male",
+      "label": "貴族領飾紳士禮服",
+      "desc": "立體 3D 領巾配件＋長身剪裁紳士外套＋西裝長褲（CC0 Sakurada Fumiriya）",
+      "vrm": "./assets/models/cat_male_noble.vrm",
+      "bakerKind": "male_blazer"
+    },
+    {
+      "id": "neutral_blazer",
+      "gender": "neutral",
+      "label": "中性學院西裝",
+      "desc": "俐落中性學院西裝外套＋領帶＋修身長褲（CC0 Base_Male）",
+      "vrm": "./assets/models/cat_male_blazer.vrm",
+      "bakerKind": "male_blazer"
+    },
+    {
+      "id": "neutral_coat",
+      "gender": "neutral",
+      "label": "中性都市連帽",
+      "desc": "寬鬆中性連帽開襟針織＋層次內搭＋長褲（CC0 HairSample_Male）",
+      "vrm": "./assets/models/cat_male_casual.vrm",
+      "bakerKind": "male_casual"
+    }
+  ],
+  "themeTraits": [
+    {
+      "id": "noble_academy",
+      "label": "貴族學院酒紅金邊",
+      "fabricStyle": "academy",
+      "desc": "勃艮第酒紅／深炭黑毛呢＋象牙白襯衫＋細金滾邊徽章",
+      "palette": {
+        "main": "#2a1d2e",
+        "shade": "#160e1a",
+        "trim": "#ecc672",
+        "ribbon": "#a82442",
+        "collar": "#fffbf4",
+        "plaidA": "#4d2036",
+        "plaidB": "#ecc672",
+        "shoes": "#1e1620"
+      }
+    },
+    {
+      "id": "british_autumn",
+      "label": "英倫焦糖格紋暖秋",
+      "fabricStyle": "tartan_knit",
+      "desc": "焦糖駝色／暖燕麥奶油＋蘇格蘭格紋與粗針織毛呢肌理",
+      "palette": {
+        "main": "#8c522b",
+        "shade": "#542e15",
+        "trim": "#f4d38c",
+        "ribbon": "#b8442a",
+        "collar": "#fff7e8",
+        "plaidA": "#a86232",
+        "plaidB": "#f2ca78",
+        "shoes": "#462614"
+      }
+    },
+    {
+      "id": "parisian_cream",
+      "label": "法式奶油珍珠藍銀",
+      "fabricStyle": "satin_lace",
+      "desc": "珍珠象牙白×霧灰藍絲緞＋精緻荷葉蕾絲滾邊與銀藍緞帶",
+      "palette": {
+        "main": "#5e7a9c",
+        "shade": "#384e6b",
+        "trim": "#e8eef8",
+        "ribbon": "#8fa8d6",
+        "collar": "#ffffff",
+        "plaidA": "#7a95b8",
+        "plaidB": "#eef4fc",
+        "shoes": "#3b485c"
+      }
+    },
+    {
+      "id": "urban_street",
+      "label": "東京潮酷拼色機能",
+      "fabricStyle": "street_block",
+      "desc": "曜石黑×燕麥白×亮色幾何撞色拼接＋街頭胸章與機能飾條",
+      "palette": {
+        "main": "#202530",
+        "shade": "#11141c",
+        "trim": "#38d9a9",
+        "ribbon": "#f05454",
+        "collar": "#f4f1ea",
+        "plaidA": "#303848",
+        "plaidB": "#38d9a9",
+        "shoes": "#1a1e26"
+      }
+    },
+    {
+      "id": "heritage_tweed",
+      "label": "復古人字呢紳士茶室",
+      "fabricStyle": "tweed",
+      "desc": "細膩人字呢毛料、鼠尾草綠／深核桃棕＋復古黃銅鈕扣細節",
+      "palette": {
+        "main": "#3f5948",
+        "shade": "#25382c",
+        "trim": "#d8b46c",
+        "ribbon": "#7e3a2e",
+        "collar": "#f9f4e8",
+        "plaidA": "#526e5c",
+        "plaidB": "#d8b46c",
+        "shoes": "#36251c"
+      }
+    },
+    {
+      "id": "sailor_pastel",
+      "label": "萌趣水手領清新學院",
+      "fabricStyle": "sailor",
+      "desc": "海軍藍×雪白雙線水手領＋清新粉藍／奶油黃學院童裝感",
+      "palette": {
+        "main": "#264e86",
+        "shade": "#163058",
+        "trim": "#ffffff",
+        "ribbon": "#e85d75",
+        "collar": "#ffffff",
+        "plaidA": "#396cb0",
+        "plaidB": "#ffe680",
+        "shoes": "#2a3548"
+      }
+    }
+  ]
+}

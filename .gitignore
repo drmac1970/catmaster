@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+
+# Node.js
+node_modules/
+mvp/app/dist/
+
+# Logs / caches
+*.log
+__pycache__/
+*.pyc
+.venv/
+
+# ---------------------------------------------------------------------------
+# Internal-only material: kept locally, never published.
+# ---------------------------------------------------------------------------
+/mvp/docs/
+/mvp/qa/
+/mvp/spikes/
+/mvp/pipeline/
+/mvp/README.md
+/mvp/README 2.md
+/mvp/README.md.bak-*
+/mvp/start-catmaster.command
+/架構與產品規劃.md
+/README*.bak-*
+
+# Working backups, duplicates and archived code
+*.bak-*
+* 2.*
+/mvp/app/archive-CR0022/
+/mvp/app/test-shots/

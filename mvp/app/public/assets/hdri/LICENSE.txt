@@ -1,0 +1,5 @@
+HDRI: "Studio Small 08" (1K .hdr)
+Source: https://polyhaven.com/a/studio_small_08
+Author: Sergej Majboroda (Poly Haven)
+License: CC0 1.0 Universal (Public Domain Dedication) — https://creativecommons.org/publicdomain/zero/1.0/
+Commercial use allowed, no attribution required (credited here for provenance).

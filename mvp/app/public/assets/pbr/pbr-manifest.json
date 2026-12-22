@@ -1,0 +1,116 @@
+{
+  "schema": "catmaster-pbr-detail-v1",
+  "generatedBy": "mvp/tools/gen_pbr_textures.mjs",
+  "license": "CC0-1.0 (original procedural work generated for CatMaster; no third-party inputs)",
+  "encoding": {
+    "normal": "tangent-space RGB, OpenGL +Y",
+    "orm": "R=AO, G=Roughness, B=Metalness"
+  },
+  "size": 2048,
+  "sets": {
+    "skin": {
+      "normal": "skin_normal.png",
+      "normalBytes": 9136787,
+      "normalSha16": "f4ceb761a36cdb8a",
+      "orm": "skin_orm.png",
+      "ormBytes": 2742906,
+      "ormSha16": "1206e86fd15f8c3a",
+      "stats": {
+        "meanRough": 0.46,
+        "aoStrength": 0.18,
+        "normalStrength": 0.55
+      }
+    },
+    "hair": {
+      "normal": "hair_normal.png",
+      "normalBytes": 1037142,
+      "normalSha16": "54f773d7b827d8ce",
+      "orm": "hair_orm.png",
+      "ormBytes": 563173,
+      "ormSha16": "010a1e1347a7dac6",
+      "stats": {
+        "meanRough": 0.34,
+        "aoStrength": 0.3,
+        "normalStrength": 0.85
+      }
+    },
+    "cloth_academy": {
+      "normal": "cloth_academy_normal.png",
+      "normalBytes": 6598916,
+      "normalSha16": "40068553d07e007d",
+      "orm": "cloth_academy_orm.png",
+      "ormBytes": 1032582,
+      "ormSha16": "ad7e380d3a81ce23",
+      "stats": {
+        "meanRough": 0.8,
+        "aoStrength": 0.34,
+        "normalStrength": 1.05
+      }
+    },
+    "cloth_satin_lace": {
+      "normal": "cloth_satin_lace_normal.png",
+      "normalBytes": 2227978,
+      "normalSha16": "13ddbd6f5cdd1702",
+      "orm": "cloth_satin_lace_orm.png",
+      "ormBytes": 987055,
+      "ormSha16": "f08118e176b38d8c",
+      "stats": {
+        "meanRough": 0.34,
+        "aoStrength": 0.2,
+        "normalStrength": 0.55
+      }
+    },
+    "cloth_tartan_knit": {
+      "normal": "cloth_tartan_knit_normal.png",
+      "normalBytes": 8299326,
+      "normalSha16": "1462ca71bf51902b",
+      "orm": "cloth_tartan_knit_orm.png",
+      "ormBytes": 1598552,
+      "ormSha16": "f30c23460b5b865f",
+      "stats": {
+        "meanRough": 0.86,
+        "aoStrength": 0.3,
+        "normalStrength": 0.95
+      }
+    },
+    "cloth_street_block": {
+      "normal": "cloth_street_block_normal.png",
+      "normalBytes": 5385464,
+      "normalSha16": "a40f4c2e17de72c6",
+      "orm": "cloth_street_block_orm.png",
+      "ormBytes": 1569784,
+      "ormSha16": "6ae3832119aef5e6",
+      "stats": {
+        "meanRough": 0.58,
+        "aoStrength": 0.32,
+        "normalStrength": 1
+      }
+    },
+    "cloth_tweed": {
+      "normal": "cloth_tweed_normal.png",
+      "normalBytes": 7268863,
+      "normalSha16": "c5c0829482ebc03b",
+      "orm": "cloth_tweed_orm.png",
+      "ormBytes": 1087855,
+      "ormSha16": "4bde6c54ae719be2",
+      "stats": {
+        "meanRough": 0.88,
+        "aoStrength": 0.36,
+        "normalStrength": 1.05
+      }
+    },
+    "cloth_sailor": {
+      "normal": "cloth_sailor_normal.png",
+      "normalBytes": 6711969,
+      "normalSha16": "a4998ef192739dd6",
+      "orm": "cloth_sailor_orm.png",
+      "ormBytes": 1556048,
+      "ormSha16": "9699ea4fb6456b79",
+      "stats": {
+        "meanRough": 0.72,
+        "aoStrength": 0.26,
+        "normalStrength": 0.85
+      }
+    }
+  }
+}
