@@ -2,6 +2,7 @@
   "name": "catmaster-mvp",
   "version": "1.10.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "CatMaster v1.8.0：本機 whisper.cpp 語音輸入＋全域熱鍵＋D13 中性性別＋1–5 張多照投票分析＋每貓長期結構化記憶；沿用 WebGPU＋TSL 渲染管線、PBR 膚髮布料貼圖與正式服裝 PBR",
   "main": "electron/main.cjs",

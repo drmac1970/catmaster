@@ -83,11 +83,11 @@ mvp/
 | `assets/motions/`、動作轉換工具 | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | CC0 1.0（素材）／MIT（工具） |
 | `src/lipsync/` 演算法與特徵檔 | [uLipSync](https://github.com/hecomi/uLipSync)、[wLipSync](https://github.com/mrxz/wLipSync) | MIT |
 | VRM 角色模型 | VRoid Studio 範本模型（Sendagaya Shino 等），經 CatMaster 加工 | CC0 1.0 |
-| PBR 貼圖、動作資料 | CatMaster 原創（`mvp/tools/gen_pbr_textures.mjs` 等程序生成） | 隨專案 |
+| PBR 貼圖、動作資料 | CatMaster 原創（`mvp/tools/gen_pbr_textures.mjs` 等程序生成） | Apache-2.0 |
 
 更完整的第三方位址、著作權與授權原文見各目錄下的 `THIRD_PARTY_NOTICES.md` 與 `LICENSE.txt`。
 
-自有程式碼的授權條款尚未選定；在授權檔補上之前，保留所有權利。
+自有程式碼與原創素材採 **Apache License 2.0**（全文見 [`LICENSE`](./LICENSE)，著作權與第三方元件標示見 [`NOTICE`](./NOTICE)）：可依條款自由使用、修改與散布（含商業用途），散布時請保留授權與 NOTICE 標示。第三方素材與元件維持其各自授權（多為 CC0 1.0 或 MIT），見上表與各目錄的 `THIRD_PARTY_NOTICES.md`、`LICENSE.txt`。Apache-2.0 不授予 CatMaster／LiteSpring 的商標使用權（合理描述來源除外）。
 
 ## 致謝
 
