@@ -235,8 +235,8 @@ export function prepareModularAppearance(vrm, outfitStyle = 'dress', hairHasBuil
 
 // CR-0025：將蒸餾出的「胖瘦體態（chubbiness）」與「大小比例（sizeScale）」安全映射到 VRM 骨架與身高
 // 關鍵安全保證：首次記錄各骨骼基準縮放（__cmRestScales），重複切換絕不累加變形；X/Z 均勻橫向比例避免 VRMA 動作穿模。
-export function applyBodyMorphFromDna(vrm, pal) {
-  return applyBodyAndAgeMorph(vrm, pal);
+export function applyBodyMorphFromDna(vrm, pal, outfitStyle = null) {
+  return applyBodyAndAgeMorph(vrm, pal, outfitStyle);
 }
 
 // 套用完整貓咪外觀：真實貓毛花紋頭髮／貓耳＋寶石貓瞳＋高訂服飾＋花紋貓尾＋CR-0025 5 維 Cat DNA 體態與細節
@@ -380,7 +380,8 @@ export function applyCatAppearance(vrm, appearance, paletteOrKey, tail, ears = n
   const fabricNormal = bakeFabricNormalMap(pal.outfit?.fabricStyle || 'academy');
   enhanceMaterialsForAAA(vrm, pal, fabricNormal);
 
-  const morphInfo = applyBodyMorphFromDna(vrm, pal);
+  pal.outfitStyle = outfitStyle;
+  const morphInfo = applyBodyMorphFromDna(vrm, pal, outfitStyle);
   if (glasses) glasses.setVisible(!!morphInfo?.glasses, pal);
   if (motion?.setPostureProfile) motion.setPostureProfile(morphInfo);
   if (tail) tail.setPattern(pal);

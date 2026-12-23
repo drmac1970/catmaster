@@ -45,43 +45,44 @@ export const BODY_PROFILES = {
     doubleChin: 0.0,
     armAbduct: 0.0,
   },
+  // CR-0035（v1.12.0）：勻稱福態比例 — 軀幹溫和圓潤、裙襬不再氣球外張；手臂／大腿／小腿同步長肉（比照軀幹幅度）；臉頰與頭髮克制外擴
   chubby: {
     id: 'chubby',
     label: '圓潤肥胖',
     shortLabel: '圓潤肥胖',
     chubbiness: 0.58,
-    torsoX: 0.22,
-    torsoZ: 0.22,
-    bellyFwd: 0.038,
-    hipX: 0.20,
-    hipZ: 0.20,
-    armRadial: 0.30,
-    legRadial: 0.32,
-    neckRadial: 0.24,
-    cheekOutX: 0.21,
-    cheekFwd: 0.012,
-    jawRound: 0.013,
-    doubleChin: 0.011,
-    armAbduct: 0.10,
+    torsoX: 0.17,
+    torsoZ: 0.19,
+    bellyFwd: 0.034,
+    hipX: 0.17,
+    hipZ: 0.19,
+    armRadial: 0.42,
+    legRadial: 0.42,
+    neckRadial: 0.22,
+    cheekOutX: 0.16,
+    cheekFwd: 0.010,
+    jawRound: 0.010,
+    doubleChin: 0.008,
+    armAbduct: 0.12,
   },
   plump: {
     id: 'plump',
     label: '臃腫大胖貓',
     shortLabel: '臃腫大胖',
     chubbiness: 0.96,
-    torsoX: 0.33,
-    torsoZ: 0.32,
-    bellyFwd: 0.058,
-    hipX: 0.28,
-    hipZ: 0.28,
-    armRadial: 0.46,
-    legRadial: 0.48,
-    neckRadial: 0.36,
-    cheekOutX: 0.33,
-    cheekFwd: 0.018,
-    jawRound: 0.020,
-    doubleChin: 0.017,
-    armAbduct: 0.16,
+    torsoX: 0.25,
+    torsoZ: 0.28,
+    bellyFwd: 0.052,
+    hipX: 0.24,
+    hipZ: 0.26,
+    armRadial: 0.64,
+    legRadial: 0.64,
+    neckRadial: 0.32,
+    cheekOutX: 0.20,
+    cheekFwd: 0.013,
+    jawRound: 0.012,
+    doubleChin: 0.010,
+    armAbduct: 0.20,
   },
 };
 
@@ -360,7 +361,23 @@ function ensureMorphCache(vrm) {
   }
 
   const faceH = Math.max(0.16, faceMaxY - faceMinY);
+
+  // CR-0035：自動量測裙襬下緣高度（腰臀帶外圍的寬擺衣料最低點）；供裙裝模式下大腿體積場在裙內平滑收斂，不撐破裙子
+  let skirtHemY = Infinity;
+  for (const e of attrMap.values()) {
+    const p = e.origPos;
+    for (let i = 0; i < p.length; i += 3) {
+      if (e.vClass[i / 3] !== 1) continue;
+      const sy = p[i + 1];
+      if (sy < 0.42 || sy > 0.98) continue;
+      const sr = Math.hypot(p[i], p[i + 2] - hipsP.z);
+      if (sr > 0.165 && sy < skirtHemY) skirtHemY = sy;
+    }
+  }
+  if (!Number.isFinite(skirtHemY)) skirtHemY = null;
+
   const landmarks = {
+    skirtHemY,
     fwdSign,
     hipsY: hipsP.y,
     hipsZ: hipsP.z,
@@ -416,12 +433,15 @@ function ensureMorphCache(vrm) {
 }
 
 // 執行全身勻稱 3D 骨骼段徑向體積形變 ＋ 年齡頭身比骨架調整 ＋ 地板貼齊
-export function applyBodyAndAgeMorph(vrm, pal) {
+export function applyBodyAndAgeMorph(vrm, pal, outfitStyleOverride = null) {
   if (!vrm?.scene || !vrm?.humanoid) {
     return { armAbduct: 0, spinePitch: 0, chestPitch: 0, motionTimeScale: 1.0, ageStage: 'young', bodyBuild: 'standard' };
   }
   const cache = ensureMorphCache(vrm);
   const dna = pal?.catDna || {};
+  const outfitStyle = String(outfitStyleOverride || pal?.outfitStyle || '').toLowerCase();
+  // 洋裝／學院百褶裙／制服裙：大腿與裙襬在裙內收斂，露出的腿與裙外維持完整長肉；長褲與西裝褲則全身照常
+  const hasSkirt = /^(dress|blazer|shino_uniform)$/.test(outfitStyle) || /洋裝|裙/.test(String(pal?.outfitStyleLabel || ''));
   const gender = pal?.gender === 'male' ? 'male' : pal?.gender === 'neutral' ? 'neutral' : 'female';
   const bodyBuild = normalizeBodyBuild(dna.bodyBuild, dna.chubbiness);
   const ageStage = normalizeAgeStage(dna.ageStage);
@@ -490,36 +510,41 @@ export function applyBodyAndAgeMorph(vrm, pal) {
           dz += fwd * cheekFwd * 0.24;
         }
       } else if (cls === 2 || cls === 4) {
-        // 臉部皮膚(2)與頭髮(4)：真正肉嘟嘟圓臉、鼓腮幫子、圓潤下頜、柔和雙下巴，頭髮外擴 +18% 完美包裹零穿模！
-        const yAdj = cls === 4 ? (y + hairOffsetY) : y;
+        // 臉部皮膚(2)與頭髮(4)：肉嘟嘟圓臉、鼓腮幫、圓潤下頜、柔和雙下巴；CR-0035 起頭髮只在貼近臉頰的髮束跟隨，
+        // 頭頂／太陽穴／兩側雙馬尾與後髮不跟著放大，避免「臉變寬、整頂髮型也往外炸開」的膨脹感。
+        const isHair = cls === 4;
+        const yAdj = isHair ? (y + hairOffsetY) : y;
         if (yAdj >= L.neckY - 0.06) {
           const gCheek = gauss(yAdj - L.cheekY, L.faceH * 0.26);
           const gJaw = gauss(yAdj - L.jawY, L.faceH * 0.18);
           const gChin = gauss(yAdj - L.chinY, L.faceH * 0.12);
-          const gTemple = gauss(yAdj - (L.eyeY + 0.01), L.faceH * 0.22);
           const absX = Math.abs(x);
           const signX = x >= 0 ? 1 : -1;
-          const hairClear = cls === 4 ? 1.18 : 1.0;
+          // 頭髮只有貼臉內圈跟著圓臉外移，兩側髮束（|x|>0.142）完全不受影響
+          const faceHug = isHair ? 1 - smoothstep(0.082, 0.142, absX) : 1.0;
+          const faceScale = isHair ? 0.86 * faceHug : 1.0;
 
           // 嚴格保護眼眶與下眼瞼（y >= eyeY - 0.020 完全零壓迫，確保胖貓大眼依舊清澈明亮不瞇眼！）
           const eyeClear = 1 - smoothstep(L.eyeY - 0.044, L.eyeY - 0.018, yAdj);
           const latCheek = smoothstep(0.018, 0.048, absX);
           const frontFace = smoothstep(-0.028, 0.032, (z - L.headZ) * fwd);
 
-          // 下半臉與兩頰柔和圓潤加寬（眼眶區平滑淡出，呈現可愛福態圓臉而非扁平拉寬）
-          dx += x * cheekOutX * (0.78 * gCheek * eyeClear + 0.72 * gJaw + 0.10 * gTemple) * hairClear;
+          // 下半臉與兩頰柔和圓潤加寬（眼眶與太陽穴零膨脹，呈現可愛福態圓臉而非整顆頭拉寬）
+          dx += x * cheekOutX * (0.78 * gCheek * eyeClear + 0.72 * gJaw) * faceScale;
 
           // 飽滿蘋果肌與腮幫子向前膨脹
-          dz += fwd * cheekFwd * (0.82 * gCheek + 0.54 * gJaw) * latCheek * eyeClear * frontFace * hairClear;
+          dz += fwd * cheekFwd * (0.82 * gCheek + 0.54 * gJaw) * latCheek * eyeClear * frontFace * faceScale;
 
           // 圓潤下頜線＋軟化尖下巴（略微向下圓弧延展，維持自然圓臉長寬比）
           if (Math.abs(jawRound) > 1e-4) {
             const jawLat = smoothstep(0.008, 0.044, absX);
-            dx += signX * jawRound * 0.54 * gJaw * jawLat * hairClear;
-            const chinCenter = gauss(x, 0.034);
-            dy -= jawRound * 0.14 * gJaw * jawLat * (cheekOutX > 0 ? 1 : 0);
-            dy += jawRound * 0.12 * gChin * chinCenter;
-            dz += fwd * jawRound * 0.36 * gJaw * frontFace * eyeClear * hairClear;
+            dx += signX * jawRound * 0.54 * gJaw * jawLat * faceScale;
+            if (!isHair) {
+              const chinCenter = gauss(x, 0.034);
+              dy -= jawRound * 0.14 * gJaw * jawLat * (cheekOutX > 0 ? 1 : 0);
+              dy += jawRound * 0.12 * gChin * chinCenter;
+              dz += fwd * jawRound * 0.36 * gJaw * frontFace * eyeClear;
+            }
           }
 
           // 柔和雙下巴與下巴肉感（含下頜底部豐腴弧線）
@@ -537,9 +562,10 @@ export function applyBodyAndAgeMorph(vrm, pal) {
             dz += nzRel * neckRadial * 0.68 * gNeck;
           }
 
-          // 頭髮在鬢角／側髮與圓臉銜接處額外向外平滑包裹，絕不插進圓臉頰
-          if (cls === 4 && cheekOutX > 0.05 && yAdj < L.eyeY + 0.05) {
-            dx += signX * (0.0085 * cheekOutX) * (gCheek + gJaw + 0.35 * gTemple);
+          // 貼臉髮束僅加極小安全餘量確保不插進鼓起的臉頰；外圈與頭頂完全不加
+          if (isHair && cheekOutX > 0.05 && faceHug > 0.001 && yAdj < L.eyeY + 0.03) {
+            dx += signX * (0.0062 * cheekOutX) * (gCheek + gJaw) * faceHug;
+            dz += fwd * (0.0030 * cheekOutX) * (gCheek + gJaw) * latCheek * eyeClear * frontFace * faceHug;
           }
         }
 
@@ -596,33 +622,41 @@ export function applyBodyAndAgeMorph(vrm, pal) {
           dz += nzRel * neckRadial * 0.82 * gNeck * clothBoost;
         }
 
+        // CR-0035：壓低身體中線以下（腰帶以下裙襬／衣擺）的徑向放大倍率；肚腩前凸只留 62%，
+        // 讓裙裝順著腰臀垂墜（A-line），不再變成腰臀半徑 1.5–1.8 倍的大鐘罩。
+        const lowerAtten = torsoX > 0.02 ? 1 - 0.55 * (1 - smoothstep(L.waistY - 0.10, L.waistY + 0.02, y)) : 1;
+        const bellyAtten = torsoX > 0.02 ? 1 - 0.38 * (1 - smoothstep(L.waistY - 0.10, L.waistY + 0.02, y)) : 1;
+
         // A) 軀幹＋平滑圓潤肚腩＋寬厚臀腰（自然上下漸變銜接胸口與厚實大腿，不再突兀氣球肚！）
-        const armExclude = 1 - smoothstep(L.shoulderX + 0.005, L.shoulderX + 0.105, absX);
+        // 只有真正手臂高度（胸線上方至頸根）才排除外側，避免低腰／臀側因 |x| 大而漏掉縱向體積場
+        const armBand = smoothstep(L.chestY + 0.07, L.chestY + 0.14, y) * (1 - smoothstep(L.neckY - 0.03, L.neckY + 0.05, y));
+        const armExclude = 1 - armBand * smoothstep(L.shoulderX + 0.005, L.shoulderX + 0.105, absX);
         if (armExclude > 0.001 && y > L.upperLegY - 0.18 && y < L.neckY + 0.03) {
           const gTorso = gauss(y - L.waistY, 0.30) * (1 - smoothstep(L.neckY - 0.03, L.neckY + 0.02, y));
           const gHip = gauss(y - (L.hipsY - 0.02), 0.19);
           const gBelly = gauss(y - (L.bellyY + 0.015), 0.28) * (1 - smoothstep(L.neckY - 0.04, L.neckY, y));
           const zRel = z - L.hipsZ;
 
-          // 軀幹與衣擺平順收斂（避免寬鬆連帽衫下擺像燈罩般外張）
+          // 軀幹與衣擺平順收斂（腰下裙襬另乘 lowerAtten）
           const hemTaper = 0.80 + 0.20 * smoothstep(L.hipsY - 0.12, L.hipsY + 0.06, y);
-          const effX = (torsoX * gTorso + hipX * gHip * 0.34) * hemTaper;
-          const effZ = (torsoZ * gTorso + hipZ * gHip * 0.34) * hemTaper;
+          const effX = (torsoX * gTorso + hipX * gHip * 0.34) * hemTaper * lowerAtten;
+          const effZ = (torsoZ * gTorso + hipZ * gHip * 0.34) * hemTaper * lowerAtten;
           dx += x * effX * armExclude * clothBoost;
           dz += zRel * effZ * armExclude * clothBoost;
 
-          // 平滑圓潤的腹胸弧度
+          // 平滑圓潤的腹胸弧度（腰下保留 62% 前凸，形成柔和下腹而非前凸氣球）
           const frontFactor = smoothstep(-0.035, 0.055, zRel * fwd);
           const bellyX = gauss(x, 0.195);
-          dz += fwd * bellyFwd * gBelly * bellyX * frontFactor * armExclude * clothBoost;
+          const bellyTerm = bellyFwd * gBelly * bellyX * frontFactor * armExclude * clothBoost;
+          dz += fwd * bellyTerm * bellyAtten;
 
           // 厚實圓背與圓臀呼應
           if (bellyFwd > 0.01) {
             const backFactor = smoothstep(-0.035, 0.055, -zRel * fwd);
-            dz -= fwd * (bellyFwd * 0.44) * gBelly * bellyX * backFactor * armExclude * clothBoost;
+            dz -= fwd * (bellyFwd * 0.44) * gBelly * bellyX * backFactor * armExclude * clothBoost * bellyAtten;
           }
 
-          if (cls === 1 && torsoX > 0.05) {
+          if (cls === 1 && torsoX > 0.05 && y > L.waistY - 0.02) {
             const extra = 0.0034 * gTorso * armExclude;
             const rXZ = Math.hypot(x, zRel) + 1e-5;
             dx += (x / rXZ) * extra;
@@ -645,8 +679,8 @@ export function applyBodyAndAgeMorph(vrm, pal) {
           }
           if (projC.distSq < best.distSq) {
             best = projC;
-            // 前臂前半肉感飽滿，手腕處（t > 0.72）柔和收斂保持手掌自然俐落
-            segWeight = 0.88 * (1 - 0.62 * smoothstep(0.68, 1.0, projC.t));
+            // CR-0035：前臂維持飽滿（0.94x），只在手腕最後 22% 柔和收斂，手掌不再像竹籤
+            segWeight = 0.94 * (1 - 0.66 * smoothstep(0.74, 1.0, projC.t));
           }
 
           const d = Math.sqrt(best.distSq);
@@ -678,27 +712,53 @@ export function applyBodyAndAgeMorph(vrm, pal) {
           const d = Math.sqrt(best.distSq);
 
           if (d < 0.22) {
-            // 大腿飽滿（1.05x）、小腿圓潤（0.86x），僅在腳踝與鞋面附近（最後 16%）自然收斂
-            const ankleTaper = isThigh ? 1.04 : (0.86 * (1 - 0.72 * smoothstep(0.76, 1.0, projB.t)));
+            // CR-0035：大腿與膝部同幅度飽滿、小腿一路圓潤到腳踝最後 18% 才自然收斂（不再在膝關節斷層）
+            const ankleTaper = isThigh ? 0.98 : (1 - 0.58 * smoothstep(0.38, 1.0, projB.t));
             const hipBlend = 1 - smoothstep(L.hipsY - 0.03, L.hipsY + 0.08, y);
             const radialEnv = 1 - smoothstep(0.16, 0.22, d);
-            const legMask = ankleTaper * hipBlend * radialEnv;
+            // 裙裝：裙襬以下（露出的腿）完整長肉、裙內平滑收斂到 0，皮膚與衣料同步避免撐破；褲裝不加此限制
+            const hemY = L.skirtHemY;
+            const skirtLegFade = (hasSkirt && hemY != null) ? (1 - smoothstep(hemY - 0.02, hemY + 0.06, y)) : 1;
+            const legMask = ankleTaper * hipBlend * radialEnv * skirtLegFade;
 
             if (legMask > 0.001) {
               // 大腿內側自動微幅收斂避免走路時左右大腿相交穿模；外側與前後飽滿圓厚！
               const isInner = (best.rx * leg.sign < 0) && (absX < Math.abs(best.cx));
-              const innerDamp = (legRadial > 0 && isInner) ? 0.44 : 1.12;
-              dx += best.rx * legRadial * innerDamp * legMask * clothBoost;
-              dy += best.ry * legRadial * 0.50 * legMask * clothBoost;
-              dz += best.rz * legRadial * 1.08 * legMask * clothBoost;
+              // CR-0035：大腿內側只保留 18% 外擴（原 44%）— 避免大胖時兩腿內側越過中線、褲襠接縫被推開而露出皮膚三角
+              const innerDamp = (legRadial > 0 && isInner) ? 0.18 : 1.12;
+              // CR-0035：長褲（非裙裝）由褲管布料獨自承擔腿部增量 — 長褲完全遮住雙腿，皮膚點在褲內幾乎維持原位（4%），
+              // 布料則全徑向（含內側，不再被 innerDamp 壓到 0.18）多 14% 長肉＋安全餘量；兩者蒙皮權重不同（大腿 vs 髖）時
+              // 仍有充足淨空，杜絕貴族長褲／西裝褲內側露粉紅破口。裙裝不套用此抑制（由 skirtLegFade 控制裙內收斂、裙外露出的腿完整長肉）。
+              const legClothGain = cls === 1 ? 1.14 : 1.0;
+              let legDamp = innerDamp;
+              if (!hasSkirt) legDamp = cls === 1 ? (isInner ? 0.95 : 1.12) : 0.04;
+              const legGain = legDamp * legClothGain;
+              // 褲裝布料內側靠近身體中線時，X 向增量平滑收斂（z 向前照常），褲襠接縫頂點不越過中線自交破口；
+              dx += best.rx * legRadial * legMask * clothBoost * legGain * ((!hasSkirt && cls === 1) ? smoothstep(0.004, 0.060, Math.abs(x)) : 1);
+              dy += best.ry * legRadial * 0.50 * legMask * clothBoost * legGain;
+              dz += best.rz * legRadial * 1.08 * legMask * clothBoost * legGain;
 
               if (cls === 1 && legRadial > 0.05 && d > 1e-4) {
-                const pad = 0.0030 * legMask;
-                dx += (best.rx / d) * pad * (isInner ? 0.5 : 1.0);
+                // 褲管布料安全餘量（內側縫線同樣保留）
+                const pad = 0.0072 * legMask;
+                dx += (best.rx / d) * pad * (isInner ? 0.95 : 1.0);
                 dz += (best.rz / d) * pad;
               }
             }
           }
+        }
+      }
+
+      // CR-0035：胯下核心保護 — 大胖時胯下中央這小塊皮膚（|x|<0.068、y 約 upperLegY−0.12 附近）永遠被褲襠／裙裝遮住，
+      // 幾乎維持原位不成長；只讓布料與大腿外側長肉，避免待機蒙皮時皮膚越過褲襠接縫露出粉色三角破口。
+      if (cls === 0 && legRadial > 0.05) {
+        const gHideY = gauss(y - (L.upperLegY - 0.12), 0.085);
+        const gHideX = 1 - smoothstep(0.034, 0.068, Math.abs(x));
+        const hide = 0.985 * gHideY * gHideX;
+        if (hide > 0.001) {
+          dx *= 1 - hide;
+          dy *= 1 - hide;
+          dz *= 1 - hide;
         }
       }
 

@@ -149,8 +149,10 @@ export class VrmaMotionPlayer {
       // 舉手動作（wave / happy）時減半外展避免過度高舉
       const armFactor = (this.current === 'wave' || this.current === 'happy') ? 0.35 : 1.0;
       const a = this.armAbduct * armFactor;
-      this._applyAdditive('leftUpperArm', 0, 0, a);
-      this._applyAdditive('rightUpperArm', 0, 0, -a);
+      // CR-0035：修正外展方向（原本 +Z 會把手臂往軀幹內收、手掌埋進裙子；實測 hand.x 0.219→0.105）
+      // 左臂繞 −Z、右臂繞 +Z 才是向外抬起，讓胖貓手臂自然落在裙臀外側零穿模
+      this._applyAdditive('leftUpperArm', 0, 0, -a);
+      this._applyAdditive('rightUpperArm', 0, 0, a);
     }
   }
 

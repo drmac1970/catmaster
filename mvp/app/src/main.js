@@ -1,4 +1,4 @@
-// CatMaster v1.11.0（CR-0034）：極簡主選單 —「上傳貓照 → 選男／女」兩步完成，其餘全自動；浮動工具列移除，改為輕敲貓人頭頂 3 下（或點下方提示）才浮現選單；貓人尺寸可調（進階設定）
+// CatMaster v1.12.0（CR-0035）：勻稱福態體態優化 — 肥胖貓人軀幹／裙襬不再氣球膨脹，手臂／大腿／小腿同步長肉，臉頰與貼臉髮束克制外擴；修正手臂外展方向；長褲胯下布料專屬增量與接縫保護（CR-0034 極簡主選單沿用）
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
 //      ＋ PBR 細節貼圖集（膚質／髮絲／六種布料組織：法線＋ORM）＋服裝 MeshPhysicalNodeMaterial（Sheen/Clearcoat）
 //      ＋ TSL 次表面暖光／髮絲各向異性高光／顯示空間調色；維持 VRoid CC0 分件素體、AIRI、wLipSync、Kokoro AI 語音與貓尾貓耳
@@ -1348,7 +1348,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.11.0 主選單極簡化：日常只要「上傳貓照 → 選男／女」全自動；這裡保留多照投票、指定造型與 Cat DNA 微調。';
+  $('genStatus').textContent = 'v1.12.0 勻稱福態體態優化＋主選單極簡化：上傳貓照 → 選男／女全自動，胖瘦比例更協調；這裡保留多照投票、指定造型與 Cat DNA 微調。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {

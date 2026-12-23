@@ -4,10 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
-<title>CatMaster v1.11.0</title>
+<title>CatMaster v1.12.0</title>
 </head>
 <body>
-<div id="banner">CatMaster v1.11.0：主選單大改版 —「上傳照片 → 選男生／女生」兩步完成，花色、瞳色、體型、髮型、服裝全自動。浮動工具列收起來了：輕敲貓人的頭頂 3 下（或點畫面下方提示）才會打開選單，貓人尺寸可在進階設定調整。</div>
+<div id="banner">CatMaster v1.12.0：勻稱福態體態優化 — 肥胖貓人不再「臉與頭髮整顆膨脹、肚子像氣球、四肢卻細如竹籤」：軀幹與裙襬溫和圓潤，手臂、大腿、小腿同步長肉，臉頰與貼臉髮束克制外擴，並修正手臂外展方向讓雙手自然落在身側；胖貓姿勢更協調、不穿模。</div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="bubble" hidden></div>
@@ -33,7 +33,7 @@
   <header class="pn-head">
     <div class="pn-brand">
       <span class="pn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></span>
-      <b>CatMaster</b><span class="pn-ver">v1.11</span>
+      <b>CatMaster</b><span class="pn-ver">v1.12</span>
     </div>
     <div class="pn-head-btns">
       <button id="quitBtn" type="button" title="結束 CatMaster" aria-label="結束 CatMaster" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v8"/><path d="M7.6 7.3a7 7 0 1 0 8.8 0"/></svg></button>
