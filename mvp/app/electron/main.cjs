@@ -45,7 +45,7 @@ function createWindow() {
 
   // 自我測試：CATMASTER_SELFTEST=輸出PNG路徑 時，等畫面穩定後擷取視窗內容並結束（不需要螢幕錄製權限）
   const selftest = process.env.CATMASTER_SELFTEST;
-  win.webContents.on('console-message', (_e, level, message) => { if (selftest) console.log('[renderer]', level, message); });
+  win.webContents.on('console-message', (event) => { if (selftest) console.log('[renderer]', event.level, event.message); });
   if (selftest) {
     win.webContents.once('did-finish-load', () => setTimeout(async () => {
       const img = await win.webContents.capturePage();
