@@ -1,10 +1,10 @@
 {
   "name": "catmaster-mvp",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "CatMaster v1.8.0：本機 whisper.cpp 語音輸入＋全域熱鍵＋D13 中性性別＋1–5 張多照投票分析＋每貓長期結構化記憶；沿用 WebGPU＋TSL 渲染管線、PBR 膚髮布料貼圖與正式服裝 PBR",
+  "description": "CatMaster v1.11.0：極簡主選單 — 上傳貓照 → 選男／女兩步完成、其餘全自動；浮動工具列改為輕敲貓人頭頂 3 下呼叫抽屜；進階設定收納 AI／語音／動作／生成選項；新增貓人尺寸調整（50–160%）",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",

@@ -1,4 +1,4 @@
-// CatMaster v1.10.0（CR-0033）：真髮絲幾何層（Hair Strands：每具 VRM 2,200–2,900 根三角截面微管＋TSL Kajiya–Kay 各向異性雙瓣高光）＋內層髮片壓暗／臉部大綱再精簡（沿用 CR-0032 毛色拓撲、景深、HDRI 2K、PBR 精調）
+// CatMaster v1.11.0（CR-0034）：極簡主選單 —「上傳貓照 → 選男／女」兩步完成，其餘全自動；浮動工具列移除，改為輕敲貓人頭頂 3 下（或點下方提示）才浮現選單；貓人尺寸可調（進階設定）
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
 //      ＋ PBR 細節貼圖集（膚質／髮絲／六種布料組織：法線＋ORM）＋服裝 MeshPhysicalNodeMaterial（Sheen/Clearcoat）
 //      ＋ TSL 次表面暖光／髮絲各向異性高光／顯示空間調色；維持 VRoid CC0 分件素體、AIRI、wLipSync、Kokoro AI 語音與貓尾貓耳
@@ -47,6 +47,7 @@ import {
   rankIdentityMatches,
 } from './oss/catAppearance.js';
 import { createVoiceInput } from './oss/voiceInput.js';
+import { createKnockDetector, clampCatScale, formatCatScale, autoNickname, CAT_SCALE_DEFAULT } from './oss/menuUi.js';
 import { SpeechPlayer } from './lipsync/speech.js';
 import { PIPELINE, STATUS_LABEL } from './pipeline.js';
 import { LlmChat, PRESETS, traitsSummary } from './llm/client.js';
@@ -64,7 +65,7 @@ if (isDesktop && window.catmaster?.quit) { $('quitBtn').hidden = false; $('quitB
 
 const SELFTEST = new URLSearchParams(location.search).get('selftest') === '1';
 const DEFAULTS = {
-  heightCm: 160, body: 0.4, gender: 'female', pattern: 'tabby',
+  heightCm: 160, body: 0.4, gender: 'female', pattern: 'tabby', catScale: CAT_SCALE_DEFAULT,
   colors: { base: '#f7a54a', second: '#fff1db', accent: '#c96d1e' },
   eye: '#eda11f', outfit: '#3c537a', bg: 'desktop', clickThrough: true, chatOpen: false,
 };
@@ -107,7 +108,7 @@ scene.add(holder);
 let avatar = null; // { kind: 'vrm', isModular: boolean, vrm, motion, appearance, tail, paletteKey }
 let cameraLocked = false; // selftest 截圖用
 
-function heightScale() { return state.heightCm / 100 / BASE_HEIGHT; }
+function heightScale() { return clampCatScale(state.catScale ?? CAT_SCALE_DEFAULT) * (state.heightCm / 100) / BASE_HEIGHT; }
 function applyScale() {
   holder.scale.setScalar(heightScale());
   if (!cameraLocked) frameCamera();
@@ -506,6 +507,41 @@ function petReact(zone, y, th) {
   speak(line, { cls: 'pet', kind: 'pet' });
 }
 
+// CR-0034：敲頭 3 下呼叫選單（2.4 秒滑動視窗）；前兩下顯示頭頂進度點，第三下打開主選單。
+const knock = createKnockDetector();
+const knockV = new THREE.Vector3();
+let knockHideT = 0;
+window.__catmasterKnock = { last: null, count: 0, opened: 0 };
+function positionKnockHud() {
+  const hud = $('knockHud'); if (!hud || hud.hidden) return;
+  const head = avatar?.vrm?.humanoid?.getRawBoneNode?.('head') || avatar?.vrm?.humanoid?.getNormalizedBoneNode?.('head');
+  if (!head) return;
+  head.getWorldPosition(knockV);
+  knockV.y += 0.17 * heightScale();
+  knockV.project(camera);
+  const r = canvas.getBoundingClientRect();
+  const x = Math.min(r.width - 110, Math.max(110, (knockV.x * 0.5 + 0.5) * r.width));
+  const y = Math.min(r.height - 40, Math.max(70, (-knockV.y * 0.5 + 0.5) * r.height));
+  hud.style.left = Math.round(x) + 'px';
+  hud.style.top = Math.round(y) + 'px';
+}
+function hideKnockHud() { const hud = $('knockHud'); if (hud) hud.hidden = true; clearTimeout(knockHideT); }
+function showKnockHud(count, need) {
+  const hud = $('knockHud'); if (!hud) return;
+  hud.querySelectorAll('.kh-dots i').forEach((d, i) => d.classList.toggle('on', i < count));
+  $('knockText').textContent = need <= 1 ? '再敲 1 下就打開選單' : '再敲 ' + need + ' 下打開選單';
+  hud.hidden = false;
+  positionKnockHud();
+  clearTimeout(knockHideT);
+  knockHideT = setTimeout(hideKnockHud, 2100);
+}
+function finishKnock() {
+  hideKnockHud();
+  knock.reset();
+  window.__catmasterKnock.opened++;
+  openDrawer('home');
+}
+
 canvas.addEventListener('click', (e) => {
   if (!avatar?.vrm) return;
   const r = canvas.getBoundingClientRect();
@@ -514,7 +550,15 @@ canvas.addEventListener('click', (e) => {
   if (!hits.length) return;
   markActivity();
   const y = hits[0].point.y, th = petThreshold();
-  petReact(y >= th ? 'head' : 'body', y, th);
+  const zone = y >= th ? 'head' : 'body';
+  if (zone === 'head') {
+    const k = knock.tap();
+    window.__catmasterKnock.last = { t: Math.round(performance.now()), ...k };
+    window.__catmasterKnock.count = k.count;
+    if (k.opened) { finishKnock(); petReact('head', y, th); return; }
+    showKnockHud(k.count, k.need);
+  }
+  petReact(zone, y, th);
 });
 
 // ---------- 單幀更新迴圈（120Hz 穩定，絕不累加轉圈） ----------
@@ -585,6 +629,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   stepFrame(dt);
   positionBubble();
+  positionKnockHud();
   aaa.render();
 });
 
@@ -1007,6 +1052,19 @@ $('cOutfit').oninput = (e) => { state.outfit = e.target.value; save(); applyManu
 $('pattern').onchange = (e) => { state.pattern = e.target.value; save(); };
 $('height').oninput = (e) => { state.heightCm = +e.target.value; $('heightVal').textContent = state.heightCm + ' cm'; applyScale(); save(); };
 $('body').oninput = (e) => { state.body = +e.target.value; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))]; applyScale(); save(); };
+// CR-0034：桌面貓人尺寸（50%–160%，即時縮放、記住設定；與身高比例相乘）
+function applyCatScaleUi() {
+  const pct = Math.round(clampCatScale(state.catScale ?? CAT_SCALE_DEFAULT) * 100);
+  if ($('catScale')) $('catScale').value = String(pct);
+  if ($('catScaleVal')) $('catScaleVal').textContent = pct + '%';
+  document.querySelectorAll('[data-scale-preset]').forEach((b) => b.classList.toggle('on', Number(b.dataset.scalePreset) === pct));
+}
+function setCatScalePct(pct) {
+  state.catScale = clampCatScale(Number(pct) / 100);
+  save(); applyCatScaleUi(); applyScale();
+}
+if ($('catScale')) $('catScale').oninput = (e) => setCatScalePct(e.target.value);
+document.querySelectorAll('[data-scale-preset]').forEach((b) => (b.onclick = () => setCatScalePct(b.dataset.scalePreset)));
 // CR-0031：統一性別切換（收藏櫃三顆按鈕與進階頁 radio 共用；男／女／中性皆支援並寫回收藏櫃）
 async function switchGender(rawG) {
   const g = normGender(rawG, null);
@@ -1032,6 +1090,7 @@ function syncInputs() {
   $('cEye').value = state.eye; $('cOutfit').value = state.outfit; $('pattern').value = state.pattern;
   $('height').value = state.heightCm; $('heightVal').textContent = state.heightCm + ' cm';
   $('body').value = state.body; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))];
+  applyCatScaleUi();
   const gEl = document.querySelector('input[name=gender][value=' + state.gender + ']');
   if (gEl) gEl.checked = true;
   $('bg').value = state.bg;
@@ -1193,11 +1252,15 @@ async function decodeInfoImage(info) {
 }
 
 // CR-0031：接受單張或 1–5 張照片（陣列）；多張時以 analyzeCatPhotos 多數決投票＋色彩平均合併
-async function spawnCatFromPhoto(imgInput) {
+// CR-0034：主選單「兩步上手」只指定性別，其餘（花色／瞳色／體型／年齡／髮型／服裝）全部自動；
+// 進階流程不傳 overrides，沿用進階頁控制項。
+async function spawnCatFromPhoto(imgInput, overrides = null) {
+  const simple = !!overrides?.auto;
   const list = (Array.isArray(imgInput) ? imgInput : [imgInput]).filter((x) => x?.ok).slice(0, 5);
   if (!list.length) return null;
   GEN.images = list; GEN.image = list[0];
   GEN.running = true;
+  GEN.lastError = '';
   try {
     const thumbs = $('genThumbs');
     if (thumbs) thumbs.innerHTML = list.map((it, i) => '<img src="' + esc(it.preview || '') + '" alt="貓照 ' + (i + 1) + '" title="' + esc(it.name || ('照片 ' + (i + 1))) + '" />').join('');
@@ -1206,16 +1269,18 @@ async function spawnCatFromPhoto(imgInput) {
     $('genRun').disabled = false;
     $('genStatus').textContent = list.length > 1 ? ('正在逐張蒸餾 ' + list.length + ' 張貓照並投票合併毛色、花紋、瞳色與 Cat DNA…') : '正在去除背景干擾並提取貓咪毛色、花紋、瞳色與性別造型…';
     $('genBar').style.width = '35%'; $('genPct').textContent = '35%';
+    if (simple) { $('qRunBar').style.width = '18%'; $('qRunPct').textContent = '18%'; $('qRunText').textContent = '正在讀懂貓咪的毛色、花紋與眼神…'; }
 
     const loaded = [];
     for (const it of list) loaded.push(await decodeInfoImage(it));
-    const nick = $('genNick').value.trim() || (list[0].name || '新貓咪').replace(/\.[^.]+$/, '').slice(0, 12) || '新貓咪';
-    const gSel = $('genGender')?.value || 'auto';
-    const gender = gSel === 'auto' ? normGender(list[0].gender, 'female') : normGender(gSel);
-    const bSel = $('genBody')?.value || 'auto';
-    const aSel = $('genAge')?.value || 'auto';
-    const hSel = $('genHair')?.value || 'auto';
-    const tSel = $('genTheme')?.value || 'auto';
+    if (simple) { $('qRunBar').style.width = '34%'; $('qRunPct').textContent = '34%'; $('qRunText').textContent = '正在分析花色・瞳色・體型・年齡…'; }
+    let nick = $('genNick').value.trim() || (list[0].name || '新貓咪').replace(/\.[^.]+$/, '').slice(0, 12) || '新貓咪';
+    const gSel = simple ? 'auto' : ($('genGender')?.value || 'auto');
+    const gender = simple ? normGender(overrides.gender, 'female') : (gSel === 'auto' ? normGender(list[0].gender, 'female') : normGender(gSel));
+    const bSel = simple ? 'auto' : ($('genBody')?.value || 'auto');
+    const aSel = simple ? 'auto' : ($('genAge')?.value || 'auto');
+    const hSel = simple ? 'auto' : ($('genHair')?.value || 'auto');
+    const tSel = simple ? 'auto' : ($('genTheme')?.value || 'auto');
     const opts = {
       gender,
       ...(bSel !== 'auto' ? { bodyBuild: bSel } : {}),
@@ -1223,9 +1288,18 @@ async function spawnCatFromPhoto(imgInput) {
       ...(hSel !== 'auto' ? { hairStyle: hSel } : {}),
       ...(tSel !== 'auto' ? { outfitTheme: tSel } : {}),
     };
-    const pal = loaded.length > 1 ? analyzeCatPhotos(loaded, nick, opts) : extractCatPaletteFromImage(loaded[0], nick, opts);
+    const pal = loaded.length > 1 ? analyzeCatPhotos(loaded, simple ? '' : nick, opts) : extractCatPaletteFromImage(loaded[0], simple ? '' : nick, opts);
+    if (simple) {
+      // 自動取一個好叫的名字（橘白→橘子、賓士→芝麻…；撞名自動加序號），不用 IMG_1234 這類檔名
+      nick = autoNickname(pal, LIB.cats.map((c) => c.nickname));
+      pal.nickname = nick;
+      pal.label = nick + '・' + (pal.patternLabel || '貓咪');
+      if (pal.identity) pal.identity.label = pal.label;
+      if ($('genNick')) $('genNick').value = '';
+    }
 
     $('genBar').style.width = '72%'; $('genPct').textContent = '72%';
+    if (simple) { $('qRunBar').style.width = '62%'; $('qRunPct').textContent = '62%'; $('qRunText').textContent = '正在打造專屬造型與毛色拓撲…'; }
     const idTag = pal.catDna?.coatMap?.grid ? '・毛色拓撲 ' + Math.round((pal.catDna.coatMap.coverage || 0) * 100) + '% 鎖定' : '';
     $('genStatus').textContent = '正在把照片毛色拓撲投影至髮絲、貓耳與貓尾' + idTag + '…';
     await loadModularAvatar(pal, pal.label + '・' + (OUTFIT_STYLES[pal.outfitStyle]?.label || '分件素體'), pal.outfitStyle, gender);
@@ -1244,12 +1318,19 @@ async function spawnCatFromPhoto(imgInput) {
         await libRefresh();
         await loadMemory(curCat.id);
       }
+    } else {
+      // 瀏覽器預覽模式（無 Electron 收藏櫃）：仍把新貓加入本次工作階段的清單，首頁與收藏櫃看得到
+      curCat = { id: 'web_photo_' + Date.now(), nickname: nick, coat: pal.patternLabel, gender, palette: pal, renderMode: 'modular', exists: true };
+      LIB.cats = LIB.cats.filter((c) => c.id !== curCat.id).concat([curCat]);
+      LIB.currentId = curCat.id;
+      renderLib();
     }
 
     renderDnaSummaryCard(pal);
     window.__catmasterGen = { lastPalette: pal, lastGender: gender, lastImages: list.length, lastVote: pal.vote || null };
 
     $('genBar').style.width = '100%'; $('genPct').textContent = '100%';
+    if (simple) { $('qRunBar').style.width = '100%'; $('qRunPct').textContent = '100%'; }
     const voteTxt = pal.vote && pal.vote.count > 1 ? '・' + pal.vote.note : '';
     $('genStatus').textContent = '✔ 已依 ' + (list.length > 1 ? list.length + ' 張照片投票' : '照片') + ' 秒生「' + nick + '」（' + (GENDER_ZH[gender] || '') + '・' + pal.patternLabel + voteTxt + '）並收入收藏櫃！';
     setEmotion('happy');
@@ -1257,6 +1338,7 @@ async function spawnCatFromPhoto(imgInput) {
     return pal;
   } catch (err) {
     console.error('[spawnCatFromPhoto]', err);
+    GEN.lastError = err?.message || String(err);
     $('genBar').style.width = '0%'; $('genPct').textContent = '0%';
     $('genStatus').textContent = '⚠ 照片變身失敗：' + (err?.message || String(err));
     return null;
@@ -1266,7 +1348,7 @@ async function spawnCatFromPhoto(imgInput) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.10.0 已升級：真髮絲幾何層（數千根微管髮絲＋TSL 各向異性雙瓣高光）＋內層髮片壓暗／臉部大綱精簡；沿用毛色拓撲、景深、HDRI 2K、PBR 精調；可選 1–5 張貓照多數決投票！';
+  $('genStatus').textContent = 'v1.11.0 主選單極簡化：日常只要「上傳貓照 → 選男／女」全自動；這裡保留多照投票、指定造型與 Cat DNA 微調。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1280,28 +1362,143 @@ if (genApi) {
   $('genRun').onclick = () => { if (GEN.images.length) spawnCatFromPhoto(GEN.images.length === 1 ? GEN.images[0] : GEN.images); };
   if ($('genGender')) $('genGender').onchange = () => { if (GEN.images.length) spawnCatFromPhoto(GEN.images.length === 1 ? GEN.images[0] : GEN.images); };
 } else {
-  $('genStatus').textContent = '瀏覽器預覽模式：請直接點「進階」頁的上傳照片，或點下方按鈕選圖秒生分件素體。';
-  $('genPick').onclick = () => $('photo').click();
+  $('genStatus').textContent = '瀏覽器預覽模式：主選單「上傳貓咪照片」會走本機簡化流程；進階多照生成需桌面版。';
+  $('genPick').onclick = () => openDrawer('home', { pick: true });
 }
 
-// ---------- 操作列／抽屜／對話列／點擊穿透 ----------
-let curTab = 'lib';
+// ---------- CR-0034：選單抽屜（敲頭 3 下／提示膠囊呼叫）＋四步快速上桌 ----------
+let curTab = 'home';
+const TAB_ALIAS = { lib: 'home', home: 'home', gen: 'home', ai: 'adv', adv: 'adv' };
+const QUICK = { images: [], gender: null, step: 'idle' };
+window.__catmasterQuick = QUICK;
+
 function setTab(t) {
-  curTab = t;
-  document.querySelectorAll('#panel [data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== t));
-  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-  $('panel').scrollTop = 0;
+  curTab = TAB_ALIAS[t] || 'home';
+  document.querySelectorAll('#panel [data-tab]').forEach((s) => (s.hidden = s.dataset.tab !== curTab));
+  document.querySelectorAll('#tabs button').forEach((b) => {
+    const on = b.dataset.t === curTab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if ($('panelBody')) $('panelBody').scrollTop = 0;
 }
-function openDrawer(t) { document.body.classList.add('panel-open'); setTab(t || curTab); resize(); }
-function closeDrawer() { document.body.classList.remove('panel-open'); resize(); }
-function toggleDrawer(t) { if (document.body.classList.contains('panel-open') && curTab === t) closeDrawer(); else openDrawer(t); }
-window.__catmasterUi = { openDrawer, closeDrawer, setTab, toggleChat: (v) => setChatOpen(v), switchGender };
-$('tabs').onclick = (e) => { const t = e.target?.dataset?.t; if (t) setTab(t); };
-$('tbLib').onclick = () => toggleDrawer('lib');
-$('tbGen').onclick = () => toggleDrawer('gen');
-$('tbAi').onclick = () => toggleDrawer('ai');
-$('togglePanel').onclick = () => toggleDrawer('adv');
-$('drawerClose').onclick = closeDrawer;
+function openDrawer(t, { pick = false, group = null } = {}) {
+  const wantPick = pick || t === 'gen';
+  const mapped = TAB_ALIAS[t] || 'home';
+  document.body.classList.add('panel-open');
+  setTab(mapped);
+  if (mapped === 'adv' && (t === 'ai' || group)) {
+    const d = $(group || 'advAi'); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }
+  }
+  hideKnockHud();
+  markMenuSeen();
+  resize();
+  if (mapped === 'home' && wantPick) setTimeout(() => quickPick(), 260);
+  setTimeout(() => (wantPick ? $('qPick') : $('drawerClose'))?.focus?.({ preventScroll: true }), 40);
+}
+function closeDrawer({ focusHint = true } = {}) {
+  document.body.classList.remove('panel-open');
+  resize();
+  if (focusHint) $('menuHint')?.focus?.({ preventScroll: true });
+}
+function toggleDrawer(t) {
+  const mapped = TAB_ALIAS[t] || 'home';
+  if (document.body.classList.contains('panel-open') && curTab === mapped) closeDrawer(); else openDrawer(t);
+}
+function markMenuSeen() {
+  try { localStorage.setItem('catmaster-menu-seen', '1'); } catch {}
+  $('menuHint')?.classList.remove('pulse');
+}
+window.__catmasterUi = {
+  openDrawer, closeDrawer, setTab, toggleChat: (v) => setChatOpen(v), switchGender, quickPick, quickChooseGender,
+  quick: () => ({ step: QUICK.step, gender: QUICK.gender, images: QUICK.images.length }),
+  isPanelOpen: () => document.body.classList.contains('panel-open'), currentTab: () => curTab, knock: () => window.__catmasterKnock,
+  setCatScale: (pct) => { setCatScalePct(pct); return state.catScale; }, getCatScale: () => state.catScale,
+  heightScale: () => heightScale(), holderScale: () => holder.scale.x,
+  beginKnock: () => { knock.reset(); window.__catmasterKnock.opened = 0; }, replayHint: () => replayMenuHint(),
+};
+$('tabs').onclick = (e) => { const t = e.target.closest('button')?.dataset?.t; if (t) setTab(t); };
+$('tabs').onkeydown = (e) => {
+  // 左右方向鍵切換分頁（WAI-ARIA tabs 慣例）
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  setTab(curTab === 'home' ? 'adv' : 'home');
+  $('tabs').querySelector('button.on')?.focus();
+};
+$('drawerClose').onclick = () => closeDrawer();
+$('menuHint').onclick = () => openDrawer('home');
+$('homeAdv').onclick = () => openDrawer('adv');
+$('homeChat').onclick = () => { closeDrawer({ focusHint: false }); setChatOpen(true); };
+$('qPick').onclick = () => quickPick();
+$('qFemale').onclick = () => quickChooseGender('female');
+$('qMale').onclick = () => quickChooseGender('male');
+$('qRepick').onclick = () => quickPick();
+$('qAgain').onclick = () => { $('qError').hidden = true; setQuickStep('idle'); };
+if ($('replayHint')) $('replayHint').onclick = () => replayMenuHint();
+
+function replayMenuHint({ ms = 6500, leavePanel = false } = {}) {
+  if (!leavePanel) closeDrawer({ focusHint: false });
+  const pill = $('menuHint'); if (!pill) return;
+  pill.classList.add('pulse');
+  const b = $('bubble');
+  clearTimeout(bubbleTimer); b.className = 'idle';
+  b.textContent = '👆 想打開選單嗎？輕敲我的頭頂 3 下，或點畫面下方的提示就可以囉～';
+  b.hidden = false;
+  bubbleTimer = setTimeout(() => { b.hidden = true; b.className = ''; pill.classList.remove('pulse'); }, ms);
+}
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { e.preventDefault(); closeDrawer(); }
+});
+
+function setQuickStep(step) {
+  QUICK.step = step;
+  const el = $('quickCard'); if (el) el.dataset.step = step;
+}
+async function quickPick() {
+  if (GEN.running) return;
+  $('qError').hidden = true;
+  const api = window.catmaster?.pipeline;
+  if (!api) { const f = $('qFile'); if (f) { f.value = ''; f.click(); } return; }
+  try {
+    const r = api.pickImages ? await api.pickImages({ mode: 'photo', max: 1 }) : await api.pickImage({ mode: 'photo' });
+    const info = r?.ok ? (r.images?.[0] || r) : null;
+    if (!info?.ok) return; // 使用者取消
+    QUICK.images = [info]; QUICK.gender = null;
+    $('qThumb').src = info.preview || '';
+    $('qError').hidden = true;
+    setQuickStep('gender');
+    $('qFemale')?.focus?.({ preventScroll: true });
+  } catch (err) {
+    $('qError').textContent = '⚠ 無法讀取照片：' + (err?.message || err); $('qError').hidden = false;
+  }
+}
+if ($('qFile')) $('qFile').onchange = (e) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  QUICK.images = [{ ok: true, name: f.name || 'cat.jpg', preview: url, path: null }];
+  QUICK.gender = null;
+  $('qThumb').src = url; $('qError').hidden = true;
+  setQuickStep('gender');
+  $('qFemale')?.focus?.({ preventScroll: true });
+};
+async function quickChooseGender(gender) {
+  if (GEN.running || !QUICK.images.length) return;
+  const g = normGender(gender, null); if (!g) return;
+  QUICK.gender = g;
+  $('qError').hidden = true;
+  setQuickStep('running');
+  $('qRunBar').style.width = '6%'; $('qRunPct').textContent = '6%'; $('qRunText').textContent = '正在讀懂貓咪的毛色、花紋與眼神…';
+  const pal = await spawnCatFromPhoto(QUICK.images[0], { gender: g, auto: true });
+  if (pal) {
+    $('qDoneName').textContent = '「' + (pal.nickname || '貓人') + '」已上桌！';
+    $('qDoneMeta').textContent = [GENDER_ZH[g], pal.patternLabel, pal.eyeLabel].filter(Boolean).join('・');
+    setQuickStep('done');
+  } else if (!GEN.running) {
+    $('qError').textContent = '⚠ ' + (GEN.lastError || '這次變身沒有成功，請再試一次或換一張清楚看得到貓咪的照片。');
+    $('qError').hidden = false;
+    setQuickStep('gender');
+  }
+}
 
 function setChatOpen(v) {
   state.chatOpen = !!v; save();
@@ -1309,10 +1506,8 @@ function setChatOpen(v) {
   $('chatbar').hidden = !state.chatOpen;
   $('engineBar').hidden = !state.chatOpen;
   if (!state.chatOpen) $('chatHist').hidden = true;
-  $('tbChat').classList.toggle('on', state.chatOpen);
   if (state.chatOpen) setTimeout(() => $('chatInput').focus(), 50);
 }
-$('tbChat').onclick = () => setChatOpen(!state.chatOpen);
 
 let ignoring = false;
 function setIgnore(v) { if (ignoring === v) return; ignoring = v; window.catmaster?.setIgnoreMouse?.(v); }
@@ -1401,43 +1596,68 @@ $('aiReset').onclick = () => { chat.reset(); persistChat(); renderHistory(); $('
 const libApi = window.catmaster?.library;
 const GENDER_ZH = { female: '♀ 女生', male: '♂ 男生', neutral: '◈ 中性' };
 
+const ICON = {
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/><path d="M10.2 10.5v5M13.8 10.5v5"/></svg>',
+  radio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>',
+};
+
+function catPaletteOf(c) {
+  return c.palette || CAT_PRESETS[c.paletteKey || inferPaletteKey(c)] || CAT_PRESETS.orange;
+}
+function renderHome() {
+  const el = $('homeCurrent'); if (!el) return;
+  const c = curCat || LIB.cats.find((x) => x.id === LIB.currentId);
+  if (!c) {
+    el.innerHTML = '<div class="home-thumb swatch" style="--sw:linear-gradient(135deg,#3b3547 50%,#2a2535 50%)"></div><div class="home-info"><div class="home-name">還沒有貓咪上桌</div><div class="home-meta"><span>上傳一張照片，30 秒內變身</span></div></div>';
+    return;
+  }
+  const pal = catPaletteOf(c);
+  const pMeta = PATTERN_META[pal.patternType] || PATTERN_META.solid;
+  const thumb = c.thumb
+    ? '<img class="home-thumb" src="' + c.thumb + '" alt="">'
+    : '<div class="home-thumb swatch" style="--sw:linear-gradient(135deg,' + esc(pal.primaryColor || pal.hair || '#f7a54a') + ' 50%,' + esc(pal.outfit?.main || pal.tops || '#3c537a') + ' 50%)"></div>';
+  const eye = pal.eyeLabel && !String(c.coat || '').includes('瞳') ? pal.eyeLabel : '';
+  const meta = [GENDER_ZH[c.gender || pal.gender], pMeta.label, eye].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
+  el.innerHTML = thumb + '<div class="home-info"><div class="home-name"><span>' + esc(c.nickname || '貓咪') + '</span><span class="home-live">上桌中</span></div><div class="home-meta">' + meta + '</div></div>';
+}
+
 function renderLib() {
   const el = $('libList'); if (!el) return;
+  if ($('libCount')) $('libCount').textContent = LIB.cats.length ? LIB.cats.length + ' 隻' : '';
+  renderHome();
   if (!LIB.cats.length) {
-    el.innerHTML = '<p class="hint">收藏櫃是空的：按「掃描內建三隻貓」或「📷 生成新貓咪」。</p>';
+    el.innerHTML = '<div class="empty">收藏櫃還是空的。上方上傳一張貓咪照片，就會出現在這裡。</div>';
     return;
   }
   el.innerHTML = LIB.cats.map((c) => {
     const on = c.id === (curCat?.id || LIB.currentId);
     const ed = LIB.editing === c.id;
-    const pal = c.palette || CAT_PRESETS[c.paletteKey || inferPaletteKey(c)] || CAT_PRESETS.orange;
+    const pal = catPaletteOf(c);
     const pMeta = PATTERN_META[pal.patternType] || PATTERN_META.solid;
-    const dots = [pal.primaryColor || pal.hair, pal.secondaryColor || pal.hairShade, pal.eyeColor || pal.iris, pal.outfit?.main || pal.tops]
-      .filter(Boolean).map((hex) => '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + hex + ';border:1px solid rgba(255,255,255,.55);vertical-align:middle;margin-right:3px"></span>').join('');
-    const swatch = '<div class="cc-thumb" style="background:linear-gradient(135deg,' + (pal.primaryColor || pal.hair || '#f7a54a') + ' 50%,' + (pal.outfit?.main || pal.tops || '#3c537a') + ' 50%)"></div>';
-    return '<div class="cat-card' + (on ? ' on' : '') + (c.exists ? '' : ' missing') + '" data-id="' + esc(c.id) + '">' +
+    const dots = [pal.primaryColor || pal.hair, pal.secondaryColor || pal.hairShade, pal.eyeColor || pal.iris]
+      .filter(Boolean).map((hex) => '<i style="background:' + esc(hex) + '"></i>').join('');
+    const swatch = '<div class="cc-thumb cc-thumb-ph" style="background:linear-gradient(135deg,' + esc(pal.primaryColor || pal.hair || '#f7a54a') + ' 50%,' + esc(pal.outfit?.main || pal.tops || '#3c537a') + ' 50%)"></div>';
+    const meta = [GENDER_ZH[c.gender || pal.gender], pMeta.label].filter(Boolean).join('・');
+    const side = ed ? '' :
+      '<div class="cc-side">' +
+        (on
+          ? '<span class="cc-state" title="上桌中" aria-label="上桌中">' + ICON.radio + '</span>'
+          : '') +
+        '<button type="button" class="cc-ico" data-act="edit" title="編輯名字與個性" aria-label="編輯 ' + esc(c.nickname || '貓咪') + '">' + ICON.edit + '</button>' +
+        '<button type="button" class="cc-ico cc-remove" data-act="remove" title="從收藏櫃移除" aria-label="移除 ' + esc(c.nickname || '貓咪') + '">' + ICON.trash + '</button>' +
+      '</div>';
+    const edit = ed
+      ? '<div class="cc-edit"><input class="cc-in-name" value="' + esc(c.nickname || '') + '" maxlength="20" placeholder="名字（最多 20 字）" aria-label="貓咪名字" /><textarea class="cc-in-persona" rows="2" maxlength="200" placeholder="個性描述（選填，AI 對話時會參考）" aria-label="貓咪個性">' + esc(c.persona || '') + '</textarea><div class="cc-edit-btns"><button type="button" data-act="cancel">取消</button><button type="button" data-act="save" class="primary">儲存</button></div></div>'
+      : '';
+    return '<div class="cat-card' + (on ? ' on' : '') + (ed ? ' editing' : '') + (c.exists === false ? ' missing' : '') + '" data-id="' + esc(c.id) + '">' +
       '<div class="cc-thumbs">' + (c.thumb ? '<img class="cc-thumb" src="' + c.thumb + '" alt="">' : swatch) + (c.photoThumb ? '<img class="cc-photo" src="' + c.photoThumb + '" alt="原始貓照">' : '') + '</div>' +
-      '<div class="cc-body">' +
-      (ed
-        ? '<input class="cc-in-name" value="' + esc(c.nickname) + '" maxlength="20" placeholder="暱稱" />' +
-          '<textarea class="cc-in-persona" rows="2" maxlength="200" placeholder="個性描述">' + esc(c.persona) + '</textarea>' +
-          '<div class="cc-btns"><button data-act="save" class="primary">儲存</button><button data-act="cancel">取消</button></div>'
-        : '<div class="cc-title"><b>' + esc(c.nickname || '未命名貓咪') + '</b>' + (on ? '<span class="cc-on">上桌中</span>' : '') + '</div>' +
-          '<div class="cc-meta">' + esc([c.coat, pMeta.label, GENDER_ZH[c.gender]].filter(Boolean).join('・') || 'VRoid CC0 分件素體') + '</div>' +
-          '<div class="cc-meta" style="margin-top:2px">' + dots + '<span style="opacity:.78;font-size:11px">' + esc((HAIR_STYLES[pal.hairStyle]?.label ? HAIR_STYLES[pal.hairStyle].label + '・' : '') + (OUTFIT_THEMES[pal.outfitTheme]?.label || OUTFIT_STYLES[pal.outfitStyle]?.label || '歐風千金洋裝')) + '</span></div>' +
-          '<div style="margin-top:3px">' + renderDnaBadgesHtml(pal) + '</div>' +
-          '<div style="display:flex;gap:4px;margin-top:5px">' +
-            '<select class="cc-dna-body" data-id="' + esc(c.id) + '" style="flex:1;font-size:11px;padding:2px 4px;border-radius:6px;background:rgba(255,255,255,0.10);color:inherit;border:1px solid rgba(255,255,255,0.2)">' +
-              ['slender','standard','chubby','plump'].map((k) => '<option value="' + k + '"' + (normalizeBodyBuild(pal.catDna?.bodyBuild, pal.catDna?.chubbiness) === k ? ' selected' : '') + '>體型：' + esc(DNA_META.bodyBuild[k].label) + '</option>').join('') +
-            '</select>' +
-            '<select class="cc-dna-age" data-id="' + esc(c.id) + '" style="flex:1;font-size:11px;padding:2px 4px;border-radius:6px;background:rgba(255,255,255,0.10);color:inherit;border:1px solid rgba(255,255,255,0.2)">' +
-              ['kitten','young','middle','senior'].map((k) => '<option value="' + k + '"' + (normalizeAgeStage(pal.catDna?.ageStage) === k ? ' selected' : '') + '>年齡：' + esc(DNA_META.ageStage[k].shortLabel) + '</option>').join('') +
-            '</select>' +
-          '</div>' +
-          (c.persona ? '<div class="cc-persona">' + esc(c.persona) + '</div>' : '') +
-          '<div class="cc-btns"><button data-act="select"' + (on ? ' disabled' : '') + '>' + (on ? '目前上桌' : '切換上桌') + '</button><button data-act="edit">編輯</button><button data-act="remove">移除</button></div>') +
-      '</div></div>';
+      '<div class="cc-body"><div class="cc-title"><b>' + esc(c.nickname || '未命名貓咪') + '</b>' + (on ? '<span class="cc-on">上桌中</span>' : '') + '</div>' +
+      '<div class="cc-meta"><span class="cc-dots">' + dots + '</span><span>' + esc(meta || '貓人') + '</span></div></div>' +
+      side + edit + '</div>';
   }).join('');
+  // 讓剛上桌／新加入的貓咪卡片自動出現在收藏櫃可視範圍內
+  requestAnimationFrame(() => { const on = el.querySelector('.cat-card.on'); if (on && el.scrollHeight > el.clientHeight) { el.scrollTop = Math.max(0, on.offsetTop - el.offsetTop - el.clientHeight + on.offsetHeight + 6); } });
 }
 
 async function libRefresh() {
@@ -1457,7 +1677,7 @@ async function libRefresh() {
   if (r?.ok) {
     LIB.cats = r.cats || [];
     LIB.currentId = r.currentId;
-    $('libStatus').textContent = '收藏櫃共有 ' + LIB.cats.length + ' 隻貓（已升級 VRoid CC0 分件素體＋獨立貓尾）。';
+    $('libStatus').textContent = LIB.cats.length ? '點一下即可切換上桌；✎ 改名字與個性。' : '';
     renderLib();
   }
   return LIB.cats;
@@ -1498,7 +1718,7 @@ async function selectCat(id, { greet = true } = {}) {
     const rec = { id: cat.id, nickname: cat.nickname, renderMode: cat.renderMode, paletteKey: cat.paletteKey, ms };
     LIB.lastSwitch = rec;
     LIB.switches.push(rec);
-    $('libStatus').textContent = '✔ 已切換至「' + (cat.nickname || '貓咪') + '」（耗時 ' + ms + ' ms）';
+    $('libStatus').textContent = '✔ 已切換至「' + (cat.nickname || '貓咪') + '」';
     if (greet) {
       setEmotion('happy', { motion: true });
       speak('喵～我是' + (cat.nickname || '你的貓咪') + '，我來陪你囉！');
@@ -1537,15 +1757,17 @@ $('libList').onclick = async (e) => {
   if (act === 'edit') { LIB.editing = id; renderLib(); return; }
   if (act === 'cancel') { LIB.editing = null; renderLib(); return; }
   if (act === 'save') {
-    const nickname = card.querySelector('.cc-in-name')?.value || '';
+    const nickname = card.querySelector('.cc-in-name')?.value.trim() || '';
     const persona = card.querySelector('.cc-in-persona')?.value || '';
+    if (!nickname) { $('libStatus').textContent = '名字不能空白，請輸入 1–20 個字。'; card.querySelector('.cc-in-name')?.focus(); return; }
     if (libApi) {
       const r = await libApi.update(id, { nickname, persona });
       if (r?.ok) { LIB.editing = null; if (curCat?.id === id) curCat = r.cat; await libRefresh(); $('libStatus').textContent = '✔ 已更新「' + r.cat.nickname + '」'; }
+      else $('libStatus').textContent = '✖ 儲存失敗：' + (r?.error || '請再試一次');
     } else {
       const c = LIB.cats.find((x) => x.id === id);
       if (c) { c.nickname = nickname; c.persona = persona; }
-      LIB.editing = null; renderLib();
+      LIB.editing = null; renderLib(); $('libStatus').textContent = '✔ 已更新「' + nickname + '」';
     }
     return;
   }
@@ -1554,10 +1776,16 @@ $('libList').onclick = async (e) => {
     if (!SELFTEST && !confirm('把「' + (c?.nickname || '這隻貓') + '」從收藏櫃移除？（只移出清單，不刪磁碟檔案）')) return;
     if (libApi) {
       const r = await libApi.remove(id);
-      if (r?.ok) { if (curCat?.id === id) curCat = null; await libRefresh(); $('libStatus').textContent = '已從清單移除'; }
+      if (r?.ok) { if (curCat?.id === id) curCat = null; await libRefresh(); $('libStatus').textContent = '已從清單移除（磁碟檔案保留）'; }
+      else $('libStatus').textContent = '✖ 移除失敗：' + (r?.error || '請再試一次');
+    } else {
+      LIB.cats = LIB.cats.filter((x) => x.id !== id);
+      if (curCat?.id === id) curCat = null;
+      renderLib(); $('libStatus').textContent = '已從清單移除';
     }
     return;
   }
+  if (LIB.editing) return; // 編輯中點卡片其他位置不切換
   if (act === 'select' || !act) { if (id !== curCat?.id) await selectCat(id); }
 };
 $('libScan').onclick = async () => {
@@ -1566,8 +1794,7 @@ $('libScan').onclick = async () => {
   await libRefresh();
   if (r?.ok) $('libStatus').textContent = '掃描完成：共 ' + r.found.length + ' 隻內建貓咪，新加入 ' + r.added.length + ' 隻';
 };
-$('libImport').onclick = () => { openDrawer('adv'); $('vrmFile').click(); };
-$('libGen').onclick = () => openDrawer('gen');
+$('libImport').onclick = () => { openDrawer('adv', { group: 'advTools' }); $('vrmFile').click(); };
 // CR-0031：換裝（服裝按鈕／__cm.setWardrobe）後把目前造型寫回收藏櫃並重繪卡片，
 // 修正先前只換 3D 造型、卡片仍顯示舊服裝且重開 App 還原舊造型的問題。
 async function persistCurrentWardrobe() {
@@ -1704,7 +1931,7 @@ addEventListener('keydown', () => markActivity());
 // ---------- 系統列 Tray 指令 ----------
 window.catmaster?.onUiCommand?.((c) => {
   if (!c) return; markActivity();
-  if (c.cmd === 'open') openDrawer(c.tab || 'lib');
+  if (c.cmd === 'open') openDrawer(c.tab || 'home');
   else if (c.cmd === 'chat') setChatOpen(true);
   else if (c.cmd === 'voiceToggle') toggleVoiceInput(c.source || 'tray');
   else if (c.cmd === 'clickThrough') setClickThrough(!!c.value, 'tray');
@@ -1733,6 +1960,13 @@ async function boot() {
   }
   renderHistory();
   if (state.chatOpen && !SELFTEST) setChatOpen(true);
+  // 首次啟動（或重設提示後）稍等問候語播完，再顯示一次「敲頭 3 下開選單」的引導氣泡
+  if (!SELFTEST) {
+    let seen = false; try { seen = localStorage.getItem('catmaster-menu-seen') === '1'; } catch {}
+    if (!seen) setTimeout(() => {
+      if (!document.body.classList.contains('panel-open') && $('bubble').hidden && !player.speaking && !speaking) replayMenuHint({ leavePanel: true });
+    }, 5200);
+  }
   window.__cmReady = true;
 }
 
