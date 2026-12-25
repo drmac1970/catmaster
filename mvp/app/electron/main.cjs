@@ -23,6 +23,42 @@ function registerVoiceHotkey() {
   if (!voiceHotkeyOk) console.warn('[voice] 全域熱鍵註冊失敗，可能已被其他程式佔用：', VOICE_HOTKEY);
 }
 let win = null, trayApi = null;
+const APP_DIR = path.join(__dirname, '..');
+
+function loadAppPage(w) {
+  const devUrl = process.env.VITE_DEV_URL;
+  if (devUrl) w.loadURL(devUrl + '?mode=desktop');
+  else w.loadFile(path.join(APP_DIR, 'dist', 'index.html'), { query: { mode: 'desktop' } });
+}
+
+// CR-0037（v1.14.0）：第一次啟動或更新後原始碼有變時，先在 Electron 視窗內顯示「正在建立模型…」進度，
+// 再於主程序跑 vite build，完成後才載入 App。以前啟動器在背景默默重建，畫面全空，常被誤認程式壞了。
+function startBootBuild(w) {
+  const send = (payload) => { try { if (w && !w.isDestroyed()) w.webContents.executeJavaScript('window.__splash && window.__splash(' + JSON.stringify(payload) + ')').catch(() => {}); } catch {} };
+  w.webContents.once('did-finish-load', async () => {
+    const t0 = Date.now();
+    send({ pct: 8, text: '正在準備本機模型環境…' });
+    let step = 0;
+    const timer = setInterval(() => {
+      step += 1;
+      const pct = Math.min(88, 8 + step * 6);
+      const text = pct < 32 ? '正在轉譯模型與介面程式碼…' : pct < 62 ? '正在打包 3D 模型與材質…' : '正在完成最佳化…';
+      send({ pct, text });
+    }, 320);
+    try {
+      const { build } = await import('vite');
+      await build({ root: APP_DIR, logLevel: 'warn' });
+      clearInterval(timer);
+      send({ pct: 100, text: '模型建立完成，正在載入貓人…' });
+      console.log('[boot] 首次建立模型完成，耗時 ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒');
+      setTimeout(() => { if (w && !w.isDestroyed()) loadAppPage(w); }, 500);
+    } catch (e) {
+      clearInterval(timer);
+      console.error('[boot] 建立模型失敗：', e);
+      send({ error: '建立模型時發生錯誤：' + (e?.message || e) + '（詳細訊息在終端機）' });
+    }
+  });
+}
 
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay();
@@ -39,9 +75,13 @@ function createWindow() {
   if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   shellUi.attachWindowState(win);
   try { trayApi = shellUi.setupTray(win, { getLlmStatus: localLlm.status, startLlm: localLlm.start, stopLlm: localLlm.stop, quit: () => app.quit() }); } catch (e) { console.warn('[tray] 無法建立系統列圖示：', e.message); }
-  const devUrl = process.env.VITE_DEV_URL;
-  if (devUrl) win.loadURL(devUrl + '?mode=desktop');
-  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { query: { mode: 'desktop' } });
+  const needBootBuild = process.env.CATMASTER_BOOT_BUILD === '1' && !process.env.VITE_DEV_URL;
+  if (needBootBuild) {
+    startBootBuild(win); // 先註冊 did-finish-load 再載入 splash，避免競態
+    win.loadFile(path.join(__dirname, 'splash.html'));
+  } else {
+    loadAppPage(win);
+  }
 
   // 自我測試：CATMASTER_SELFTEST=輸出PNG路徑 時，等畫面穩定後擷取視窗內容並結束（不需要螢幕錄製權限）
   const selftest = process.env.CATMASTER_SELFTEST;

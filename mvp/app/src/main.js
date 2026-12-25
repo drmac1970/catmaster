@@ -132,6 +132,40 @@ function setKnockLearned(v) {
 }
 document.body.classList.toggle('knock-learned', knockLearned);
 
+// CR-0037：啟動進度卡（index.html 靜態 markup 在模組載入前就先顯示；這裡接手更新真實進度，ready 後淡出）
+const bootUi = (() => {
+  const root = document.getElementById('bootSplash'); if (!root) return null;
+  const bar = document.getElementById('bootBar'), pctEl = document.getElementById('bootPct'), stageEl = document.getElementById('bootStage');
+  const titleEl = document.getElementById('bootTitle'), subEl = document.getElementById('bootSub');
+  let done = false, lastPct = 0;
+  const firstTime = !knockLearned && !readFlag(MENU_SEEN_KEY);
+  if (firstTime) {
+    titleEl.textContent = '第一次啟動：正在建立 3D 模型…';
+    subEl.textContent = '需要稍等片刻；建立完成後會記住，之後啟動會快很多。';
+  } else {
+    titleEl.textContent = '正在載入貓人…';
+    subEl.textContent = '3D 模型與外觀即將完成。';
+  }
+  return {
+    firstTime,
+    set(p, label) {
+      if (done) return; p = Math.max(lastPct, Math.min(100, Math.round(p))); lastPct = p;
+      bar.style.width = p + '%'; pctEl.textContent = p + '%'; if (label) stageEl.textContent = label;
+    },
+    done() {
+      if (done) return; done = true;
+      bar.style.width = '100%'; pctEl.textContent = '100%'; stageEl.textContent = '完成';
+      root.classList.add('done');
+      setTimeout(() => { root.hidden = true; }, 420);
+    },
+    fail(msg) {
+      done = true; root.classList.add('error'); titleEl.textContent = '啟動失敗'; subEl.textContent = String(msg || '請看終端機訊息，重新啟動一次。'); stageEl.textContent = '發生錯誤'; bar.style.width = '100%';
+    },
+  };
+})();
+function bootStage(p, label) { try { bootUi?.set(p, label); } catch {} }
+bootStage(4, '正在載入程式碼…');
+
 // 多貓收藏櫃、語音偏好、閒置主動互動共用狀態
 let voicePrefs = { name: 'auto', rate: 190, muted: false };
 let curCat = null;
@@ -150,8 +184,9 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setClearColor(0x000000, 0);
 await renderer.init();
 bootMark('rendererInit');
+bootStage(18, '正在初始化 3D 引擎…');
 // CR-0036：PBR 細節貼圖集與 HDRI／渲染管線並行預載（原本等管線完成才開始，白白多等一段序列時間）
-const pbrTexturesReady = initPBRTextures(renderer).then((v) => { bootMark('pbrReady'); return v; }).catch((e) => { console.warn('[PBR] init failed, fallback to MToon:', e?.message || e); return null; });
+const pbrTexturesReady = initPBRTextures(renderer).then((v) => { bootMark('pbrReady'); bootStage(38, '正在準備材質貼圖…'); return v; }).catch((e) => { console.warn('[PBR] init failed, fallback to MToon:', e?.message || e); return null; });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(26, 1, 0.08, 30);
 camera.position.set(0, 0.98, 4.0);
@@ -160,6 +195,7 @@ camera.lookAt(0, 0.88, 0);
 // CR-0030：WebGPU＋TSL 3A 渲染管線（HDRI IBL＋雙色溫四點棚燈＋RenderPipeline：MSAA→Bloom→SMAA→ACES→TSL 調色）
 const aaa = await createAAARenderPipeline(renderer, scene, camera, { isDesktopTransparent: isDesktop });
 bootMark('renderPipeline');
+bootStage(52, '正在建立打光與渲染管線…');
 
 const holder = new THREE.Group();
 holder.rotation.y = 0;
@@ -364,7 +400,7 @@ function updateOutfitButtons(style, gender = 'female') {
 
 async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOverride = null, genderOverride = null, hairOverride = null, themeOverride = null) {
   await loadWardrobeManifest();
-  if (!BOOT_MARKS.manifest) bootMark('manifest');
+  if (!BOOT_MARKS.manifest) { bootMark('manifest'); bootStage(62, '正在讀取衣櫃與造型資料…'); }
   const wantGender = resolveGender(paletteOrKey, genderOverride);
   const wantOutfit = resolveOutfitStyle(paletteOrKey, outfitOverride, wantGender);
   const wantHair = resolveHairStyle(paletteOrKey, hairOverride, wantGender);
@@ -425,7 +461,7 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
     mountModularHair(vrm, donorVrm, hairTrait);
     VRMUtils.deepDispose(donorVrm.scene);
   }
-  if (!BOOT_MARKS.vrmParsed) { bootMark('vrmParsed'); BOOT_MARKS.vrmMs = Math.round(performance.now() - tVrm); }
+  if (!BOOT_MARKS.vrmParsed) { bootMark('vrmParsed'); BOOT_MARKS.vrmMs = Math.round(performance.now() - tVrm); bootStage(78, '正在讀取 3D 貓人模型…'); }
 
   vrm.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
 
@@ -450,7 +486,7 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
   const glasses = attachReadingGlasses(vrm);
   const tBake = performance.now();
   const info = applyCatAppearance(vrm, appearance, palArg, tail, ears, glasses, null);
-  if (!BOOT_MARKS.appearanceBaked) { bootMark('appearanceBaked'); BOOT_MARKS.bakeMs = Math.round(performance.now() - tBake); }
+  if (!BOOT_MARKS.appearanceBaked) { bootMark('appearanceBaked'); BOOT_MARKS.bakeMs = Math.round(performance.now() - tBake); bootStage(90, '正在套用毛色與外觀…'); }
   info.gender = wantGender;
   info.outfitStyle = wantOutfit;
   info.hairStyle = wantHair;
@@ -468,7 +504,7 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
   applyScale();
   const tMotion = performance.now();
   await attachMotion(vrm);
-  if (!BOOT_MARKS.motionAttached) { bootMark('motionAttached'); BOOT_MARKS.motionMs = Math.round(performance.now() - tMotion); }
+  if (!BOOT_MARKS.motionAttached) { bootMark('motionAttached'); BOOT_MARKS.motionMs = Math.round(performance.now() - tMotion); bootStage(96, '正在套用動作與表情…'); }
   // CR-0036：原在这里再跑一次完整 applyCatAppearance（全部 2K 貼圖重烘焙＋材質重建）只是為了把體態姿勢輪廓交給動作播放器；
   // 改為只呼叫 setPostureProfile，冷啟動省下第二次全量烘焙。
   avatar.motion?.setPostureProfile?.(appearance.lastMorphInfo);
@@ -2049,6 +2085,10 @@ async function boot() {
   }
   bootMark('ready');
   window.__cmReady = true;
+  // CR-0037：第一次啟動完成後記住；進度卡短暫顯示 100% 再淡出
+  try { localStorage.setItem('catmaster-booted', '1'); } catch {}
+  bootStage(100, '完成');
+  setTimeout(() => bootUi?.done(), 260);
 }
 
 // ---------- ?selftest=1 完整離屏驗收掛鉤 ----------
@@ -2225,4 +2265,5 @@ if (SELFTEST) {
 boot().catch((err) => {
   console.error('[CatMaster] Boot error:', err);
   window.__cmError = String(err?.stack || err);
+  bootUi?.fail('載入時發生錯誤：' + (err?.message || err));
 });

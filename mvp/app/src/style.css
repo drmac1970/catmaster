@@ -399,3 +399,9 @@ body.desktop #menuHint { bottom: 16px; }
 /* 名牌：開選單或對話時才出現；底部對話列（本機 AI 狀態列＋輸入列）：有對話、開選單或出現提示訊息時才出現 */
 body.knock-learned:not(.panel-open):not(.chat-open) #badge { display: none; }
 body.knock-learned:not(.panel-open):not(.chat-open) #chatDock:not(:has(> :not([hidden]))) { display: none; }
+/* CR-0037：學會敲頭開選單後，底部的「輕敲頭頂 3 下開選單」提示膠囊也在預設狀態收起（想再看可到進階設定 → 重看提示） */
+body.knock-learned:not(.panel-open) #menuHint { display: none; }
+/* CR-0037：啟動進度卡的錯誤狀態 */
+#bootSplash .bs-bar i { transition: width .28s ease; }
+#bootSplash.error .bs-ic { background: rgba(255, 120, 110, .16); color: #ff9a8f; }
+#bootSplash.error .bs-title { color: #ffc9c2; }

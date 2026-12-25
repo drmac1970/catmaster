@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// CatMaster CR-0036：桌面快速啟動器
-// 以前每次啟動都是 `npm run desktop` → `vite build && electron .`，原始碼沒改也要重跑一次完整建置與 npm 包裝，白等好幾秒。
-// 現在先比對原始碼與 dist 的時間戳：沒有變更就直接開 Electron（0 秒建置），有變更才重建。
-// 用法：node tools/launch-desktop.mjs [--build]（--build 強制重建）
-import { spawn, spawnSync } from 'node:child_process';
+// CatMaster 桌面快速啟動器（CR-0036 Fast Launch／CR-0037 首次建立進度）
+// 原始碼沒變：直接開 Electron，不重建 dist。
+// 原始碼有變或第一次啟動：照樣立刻開 Electron，由 Electron 視窗先顯示「正在建立模型…」進度卡，再於主程序內執行 vite build，完成後載入 App。
+// 用法：node tools/launch-desktop.mjs [--build]（--build 強制重建）[--dry-run]（只檢查、不開視窗）
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,27 +39,23 @@ function latestSourceMtime() {
   return latest;
 }
 
-let rebuilt = false;
-function ensureDist() {
-  const builtAt = Math.min(fileMtime(distIndex), fileMtime(distAssets));
-  const srcAt = latestSourceMtime();
-  if (!forceBuild && builtAt > 0 && builtAt >= srcAt) return true; // dist 已是最新
-  console.log('前端原始碼有變更，重新建置（vite build）…');
-  const viteBin = path.join(appDir, 'node_modules', 'vite', 'bin', 'vite.js');
-  const r = spawnSync(process.execPath, [viteBin, 'build'], { cwd: appDir, stdio: 'inherit' });
-  if (r.status !== 0) { console.error('建置失敗，請看上方訊息。'); process.exit(r.status || 1); }
-  rebuilt = true;
-  return true;
-}
-
-ensureDist();
+const builtAt = Math.min(fileMtime(distIndex), fileMtime(distAssets));
+const srcAt = latestSourceMtime();
+const distFresh = builtAt > 0 && builtAt >= srcAt;
+const needBootBuild = forceBuild || !distFresh;
+const buildReason = forceBuild ? 'forced' : builtAt <= 0 ? 'dist-missing' : !distFresh ? 'source-changed' : 'up-to-date';
 
 const electronPath = require('electron');
-// --dry-run：只檢查「這次啟動會不會重建」與 Electron 路徑，不真的開視窗（給 QA／自我檢查用）
+// --dry-run：只檢查「這次啟動會不會需要建立模型」與 Electron 路徑，不真的開視窗（給 QA／自我檢查用）
 if (process.argv.includes('--dry-run')) {
-  console.log(JSON.stringify({ rebuilt, electronPath, appDir }));
+  console.log(JSON.stringify({ wouldBuild: needBootBuild, buildReason, builtAt, srcAt, electronPath, appDir }));
   process.exit(0);
 }
-const child = spawn(electronPath, [appDir], { cwd: appDir, stdio: 'inherit', env: process.env });
+
+if (needBootBuild) console.log('CatMaster：' + (buildReason === 'dist-missing' ? '第一次啟動' : '原始碼已更新') + '，正在建立模型（進度會顯示在 CatMaster 視窗中）…');
+const child = spawn(electronPath, [appDir], {
+  cwd: appDir, stdio: 'inherit',
+  env: { ...process.env, CATMASTER_BOOT_BUILD: needBootBuild ? '1' : '0' },
+});
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 child.on('error', (err) => { console.error('無法啟動 Electron：' + err.message); process.exit(1); });

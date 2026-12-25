@@ -1,10 +1,10 @@
 {
   "name": "catmaster-mvp",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "CatMaster v1.13.0：學會敲頭開選單後，預設狀態收起左上名牌與底部對話列（只留貓人）；啟動改為 Fast Launch，原始碼沒變不重建、VRM／貼圖／動作並行預載、冷啟動不再重複烘焙第二次外觀貼圖",
+  "description": "CatMaster v1.14.0：學會敲頭開選單後連底部提示膠囊也收起（只留貓人）；首次啟動／更新時在 Electron 視窗顯示「正在建立模型」進度條，建置完成才載入 App；App 內建啟動進度卡顯示真實載入階段",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",

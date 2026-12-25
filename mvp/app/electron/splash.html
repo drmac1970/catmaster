@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CatMaster 正在建立模型</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; -webkit-font-smoothing: antialiased; }
+  .card { width: min(340px, 86vw); padding: 22px 22px 18px; border-radius: 20px; background: rgba(18, 17, 22, .92); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 18px 50px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .07); color: #f5ecdf; text-align: center; -webkit-app-region: drag; }
+  .ic { width: 46px; height: 46px; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: rgba(242, 166, 90, .16); color: #f2a65a; }
+  .ic svg { width: 28px; height: 28px; animation: breathe 1.6s ease-in-out infinite; }
+  h1 { margin: 0 0 4px; font-size: 15px; font-weight: 650; letter-spacing: .01em; }
+  p { margin: 0 0 14px; font-size: 11.5px; line-height: 1.55; color: #c9bba8; }
+  .bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .09); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #f2a65a, #ffd59a); transition: width .28s ease; }
+  .meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 7px; font-size: 10.5px; color: #b9ac9a; }
+  #pct { font-variant-numeric: tabular-nums; color: #ffd7ae; font-weight: 600; }
+  .card.error .ic { background: rgba(255, 120, 110, .16); color: #ff9a8f; }
+  .card.error h1 { color: #ffc9c2; }
+  .card.error .bar i { background: #ff9a8f; }
+  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) { .ic svg { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="card" id="card" role="status" aria-live="polite">
+    <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></div>
+    <h1 id="title">第一次啟動：正在建立模型…</h1>
+    <p id="sub">第一次（或更新後）需要建立 3D 模型與介面，只需要這一次；之後啟動會快很多。</p>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="meta"><span id="stage">正在準備…</span><span id="pct">0%</span></div>
+  </div>
+<script>
+  // Electron 主程序（electron/main.cjs）透過 executeJavaScript 呼叫 window.__splash 更新進度
+  let shown = 0;
+  window.__splash = function (p) {
+    if (!p || typeof p !== 'object') return;
+    const card = document.getElementById('card');
+    if (p.error) {
+      card.classList.add('error');
+      document.getElementById('title').textContent = '建立模型失敗';
+      document.getElementById('sub').textContent = String(p.error);
+      document.getElementById('stage').textContent = '發生錯誤';
+      document.getElementById('bar').style.width = '100%';
+      document.getElementById('pct').textContent = '—';
+      return;
+    }
+    const raw = Math.min(100, Math.round(Number(p.pct) || 0));
+    if (raw < shown) return; // 進度只前進不倒退（避免較晚送達的舊訊息蓋掉新階段）
+    shown = raw;
+    document.getElementById('bar').style.width = raw + '%';
+    document.getElementById('pct').textContent = raw + '%';
+    if (p.text) document.getElementById('stage').textContent = p.text;
+    if (p.title) document.getElementById('title').textContent = p.title;
+    if (p.sub) document.getElementById('sub').textContent = p.sub;
+  };
+</script>
+</body>
+</html>
