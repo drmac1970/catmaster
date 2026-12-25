@@ -11,7 +11,10 @@
 </div>
 
 <p align="center">
-  <img src="assets/readme/demo.gif" alt="10 秒示範：上傳貓咪照片 → 選女生或男生 → 貓人出現在 Windows 桌面 → 開口聊天" width="840">
+  <img src="assets/readme/showcase.png" alt="CatMaster 實機畫面：左為透明置頂桌面上的 3D 貓人，中為主選單與貓咪收藏櫃，右為進階設定（貓人尺寸、衣櫃、AI 與語音）" width="880">
+</p>
+<p align="center">
+  <sub><b>macOS 實機畫面</b>（v1.20.0；Windows 版介面相同）— 左：透明置頂桌面・中：主選單・右：進階設定</sub>
 </p>
 
 <p align="center">
@@ -45,19 +48,11 @@
 | 第一次開啟 | 需要數秒載入 3D 貓人、動作與材質（依電腦效能而異）；**不會**在背景下載大型模型 |
 | 另外安裝（選用） | 想聊天請安裝 [Ollama](https://ollama.com/download) 並下載一個模型；不裝也能上桌、換裝、看動作與試聽語音 |
 
-## 實機畫面
+## 三個畫面看 CatMaster
 
-<p align="center">
-  <img src="assets/readme/desktop.png" alt="Windows 桌面上只留透明置頂的 3D 貓人" width="840">
-</p>
-<p align="center">
-  <sub><b>透明置頂桌面</b> — 貓人住在透明、無邊框、永遠置頂的視窗裡，其他視窗照常使用。</sub>
-</p>
-
-| 照片上桌與造型 | 進階設定 |
-|---|---|
-| <img src="assets/readme/appearance.png" alt="主選單：上傳貓咪照片、選女生或男生，貓人自動上桌" width="420"> | <img src="assets/readme/settings.png" alt="進階設定：AI 對話、語音、貓人尺寸、服裝與動作" width="420"> |
-| <sub>主選單：上傳貓照 → 選女生／男生 → 自動決定花色、瞳色、體型、髮型與服裝。</sub> | <sub>進階設定：AI 對話與語音、貓人尺寸、衣櫃、動作與對嘴都收在抽屜裡。</sub> |
+- **透明置頂桌面** — 貓人住在透明、無邊框、永遠置頂的視窗裡，只留貓人，其他視窗照常使用。
+- **主選單** — 上傳貓照 → 選女生／男生 → 自動決定花色、瞳色、體型、髮型與服裝；下方是貓咪收藏櫃。
+- **進階設定** — 貓人尺寸、衣櫃與造型、AI 對話與語音、動作與對嘴都收在抽屜裡，平常不打擾。
 
 ## Windows 版功能範圍
 
@@ -177,7 +172,7 @@ npm run dist:win       # 在 Windows 上產生 NSIS 安裝檔 + 免安裝版（�
 ```
 .
 ├── .github/workflows/    # GitHub Actions：Windows 安裝檔建置與 Release 上傳
-├── assets/readme/        # README 圖片、示範 GIF、Social Preview
+├── assets/readme/        # README 實機截圖、下載按鈕、Social Preview
 └── mvp/
     ├── app/              # Electron 桌面應用
     │   ├── build/        # 應用程式圖示與打包資源
