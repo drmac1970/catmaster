@@ -1,10 +1,10 @@
 {
   "name": "catmaster-mvp",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "CatMaster v1.17.0：修正貓人尺寸滑桿（50%–160% 即時縮放、鏡頭不再抵銷，抽屜打開時左側完整預覽）；單一實例鎖（重複啟動不再疊出多隻貓，按一次結束即真正關閉；第二次啟動會把既有貓人叫回前景）；拖曳位置記憶修正與首次點擊即生效",
+  "description": "CatMaster v1.18.0：對話區不再常駐顯示「本機免費 AI」狀態列，引擎狀態與啟停（啟動／停止）統一收在「進階設定 → AI 對話與語音」（#engineBox／#engBtn／#engMeta 原有功能不變）",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",

@@ -1,4 +1,4 @@
-// CatMaster v1.17.0（CR-0040）：修正貓人尺寸（鏡頭固定以 160% 滿版取景，holder.scale 真正縮放 50%–160%；抽屜打開時左側完整預覽）；結束按鈕防連點；重複啟動通知（alreadyRunning）；開啟選單／對話等沿用既有功能
+// CatMaster v1.18.0（CR-0041）：對話區不再常駐顯示「本機免費 AI」狀態列（移除 #engineBar），引擎狀態與啟停統一收在「進階設定 → AI 對話與語音」；其餘沿用 CR-0040 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
@@ -947,7 +947,7 @@ function setChatStatus(msg, kind, withBtn) {
 }
 
 function friendlyError(r) {
-  if (r.code === 'offline') return '連不上 AI：' + r.error + '。' + (aiCfg?.preset === 'mlx' ? '可以按「啟動本機免費 AI」一鍵開啟。' : '請在「AI 設定」確認端點或先啟動本機 LLM。');
+  if (r.code === 'offline') return '連不上 AI：' + r.error + '。' + (aiCfg?.preset === 'mlx' ? '可以在「進階設定 → AI 對話與語音」按「啟動本機免費 AI」一鍵開啟。' : '請在「AI 設定」確認端點或先啟動本機 LLM。');
   if (r.code === 'unavailable') return 'AI 對話只在桌面版可用。';
   if (r.code === 'busy') return r.error;
   return 'AI 回覆失敗：' + r.error;
@@ -1523,7 +1523,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.17.0 貓人尺寸 50%–160% 即時縮放（抽屜打開時左側完整預覽）；同一時間只會有一隻貓，按一次結束就真正關閉；拖曳搬動位置會記住，敲頭 3 下開選單不變。';
+  $('genStatus').textContent = 'v1.18.0 對話區不再常駐顯示「本機免費 AI」狀態列；本機 AI 引擎狀態與啟停統一在「進階設定 → AI 對話與語音」。其餘沿用貓人尺寸 50%–160%、單一實例、拖曳位置記憶、敲頭 3 下開選單。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1682,7 +1682,7 @@ function setChatOpen(v) {
   state.chatOpen = !!v; save();
   document.body.classList.toggle('chat-open', state.chatOpen);
   $('chatbar').hidden = !state.chatOpen;
-  $('engineBar').hidden = !state.chatOpen;
+  // CR-0041：對話區不再顯示常駐的 #engineBar（本機 AI 狀態與啟停改在進階設定 → AI 對話與語音）
   if (!state.chatOpen) $('chatHist').hidden = true;
   if (state.chatOpen) setTimeout(() => $('chatInput').focus(), 50);
 }
@@ -2006,18 +2006,15 @@ function renderEngine(s) {
   ENG.status = s;
   const st = s.state || 'stopped';
   const txt = '本機免費 AI：' + (ENG_TEXT[st] || st) + (s.model ? '（' + s.model.split('/').pop() + '）' : '');
-  [$('engLamp'), $('ebLamp')].forEach((el) => { if (el) el.className = 'lamp ' + st; });
+  if ($('engLamp')) $('engLamp').className = 'lamp ' + st;
   if ($('engText')) $('engText').textContent = txt;
-  if ($('ebText')) $('ebText').textContent = txt;
   if ($('engMeta')) $('engMeta').textContent = s.error || (st === 'ready' ? '已就緒（127.0.0.1:' + (s.port || 8080) + '）' : '零月費本機離線 AI 引擎');
   const btnTxt = st === 'ready' || st === 'starting' ? '停止引擎' : '啟動本機免費 AI';
   if ($('engBtn')) $('engBtn').textContent = btnTxt;
-  if ($('ebBtn')) $('ebBtn').textContent = btnTxt;
 }
 async function engineStart() { if (!engApi) return; const s = await engApi.start(); renderEngine(s); }
 async function engineStop() { if (!engApi) return; const s = await engApi.stop(); renderEngine(s); }
 if ($('engBtn')) $('engBtn').onclick = () => (ENG.status?.state === 'ready' || ENG.status?.state === 'starting' ? engineStop() : engineStart());
-if ($('ebBtn')) $('ebBtn').onclick = () => (ENG.status?.state === 'ready' || ENG.status?.state === 'starting' ? engineStop() : engineStart());
 async function initEngine() {
   if (!engApi) return;
   engApi.onStatus?.((s) => renderEngine(s));
