@@ -6,7 +6,7 @@
 
 上傳一張貓照，選牠是女生還是男生——毛色、瞳色、體型、穿搭自動上身。
 
-<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.21.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
+<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.21.1 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 </div>
 
@@ -35,12 +35,15 @@
 </p>
 
 <p align="center">
-  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.21.0-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
+  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.21.1-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
   <sub><a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 兩平台都自帶執行環境，不需要安裝 Node.js</sub>
 </p>
 
+> [!IMPORTANT]
+> **macOS 使用者請下載 v1.21.1**：v1.20.0／v1.21.0 的 macOS DMG 有簽章缺陷，安裝後會顯示「無法打開 CatMaster，因為發生問題」。v1.21.1 已修正簽章並重新建置（Windows 安裝檔內容與 v1.21.0 相同；功能不變，只修 macOS 啟動）。
+
 > [!TIP]
-> **第一次開啟被系統擋住是正常的**（v1.21.0 尚未做程式碼簽章與 Apple 公證）：
+> **第一次開啟被系統擋住是正常的**（v1.21.1 尚未做程式碼簽章與 Apple 公證）：
 > - **macOS**：把 CatMaster 拖進「應用程式」後，在「應用程式」裡 **按住 Control 點擊（或按右鍵）→「開啟」→ 再按「開啟」**。若已直接雙擊而看到「Apple 無法驗證…」，請到 **「系統設定 → 隱私權與安全性」** 最下方按 **「仍要開啟」**。
 > - **Windows**：看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。
 >
@@ -49,8 +52,8 @@
 ## 三步上桌
 
 1. **下載並安裝**（選你的系統；兩者都自帶執行環境，**不需要安裝 Node.js**）
-   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.21.0-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 從「應用程式」開啟（第一次請見上方提示）。
-   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.21.0.exe`（安裝版），或 `CatMaster-Portable-1.21.0.exe`（免安裝，雙擊即用）。
+   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.21.1-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 從「應用程式」開啟（第一次請見上方提示）。
+   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.21.1.exe`（安裝版），或 `CatMaster-Portable-1.21.1.exe`（免安裝，雙擊即用）。
 2. **上傳貓咪照片 → 選牠是女生還是男生**：輕敲貓人頭頂 **3 下** 打開主選單（前兩下會提示「再敲 N 下」；第一次也可以點畫面下方的提示膠囊，之後提示會自動收起）。按 **「上傳貓咪照片」**，CatMaster 會在本機讀取花色、瞳色、體型與氣質，自動決定名字、髮型與服裝，貓人立刻上桌。
 3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天（輸入列按 **✕** 或 **Esc** 可收合，平時不會擋在畫面上）。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。macOS 另外內建 Apple Silicon 專用的「啟動本機免費 AI」與台灣口音語音選項，見下方 [兩平台功能範圍](#features)。
 
@@ -120,10 +123,10 @@
 <details>
 <summary><b>第一次開啟被 macOS 或 Windows 擋住，該怎麼辦？</b></summary>
 
-v1.21.0 的 macOS 與 Windows 版本都尚未做程式碼簽章（macOS 未公證、Windows 未簽署 EV／OV 憑證），所以系統會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的建置機上從原始碼產生，並附上 SHA-256 供核對；請只從本儲存庫的 Releases 頁面下載。
+v1.21.1 的 macOS 與 Windows 版本都尚未做程式碼簽章（macOS 未公證、Windows 未簽署 EV／OV 憑證），所以系統會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的建置機上從原始碼產生，並附上 SHA-256 供核對；請只從本儲存庫的 Releases 頁面下載。
 
 **macOS（Gatekeeper）**
-1. 打開下載的 `CatMaster-1.21.0-macOS-arm64.dmg`，把 **CatMaster** 拖進「應用程式」資料夾，再退出磁碟映像。
+1. 打開下載的 `CatMaster-1.21.1-macOS-arm64.dmg`，把 **CatMaster** 拖進「應用程式」資料夾，再退出磁碟映像。
 2. 在「應用程式」裡對 **CatMaster** **按住 Control 點擊（或按右鍵）→「開啟」**，在對話框再按一次 **「開啟」**。
 3. 如果直接雙擊後只看到「Apple 無法驗證…」：到 **「系統設定 → 隱私權與安全性」** 往下捲，找到 CatMaster 的提示，按 **「仍要開啟」**（需要按住 Control 點擊或右鍵才能授權）。
 4. 也可以在終端機移除隔離屬性後再開：`xattr -dr com.apple.quarantine /Applications/CatMaster.app`。
@@ -220,7 +223,7 @@ npm run dist:win       # 在 Windows 上產生 NSIS 安裝檔 + 免安裝版（�
 - 設定在 [`mvp/app/package.json`](mvp/app/package.json) 的 `build` 欄位（electron-builder），兩平台的封裝都只含 `dist/`、`electron/`、`package.json` 與正式相依套件；原始碼、備份檔與本機檔案不會進入安裝包。
   - **Windows**：`CatMaster-Setup-<version>.exe`（NSIS 安裝版）與 `CatMaster-Portable-<version>.exe`（免安裝單檔）。
   - **macOS**：`CatMaster-<version>-macOS-arm64.dmg`（Apple Silicon；內含 `CatMaster.app` 與「應用程式」捷徑）。
-- macOS 建置在 `afterPack` 鉤子（[`mvp/app/tools/afterPack.cjs`](mvp/app/tools/afterPack.cjs)）以 `@electron/osx-sign` 做 **ad-hoc 簽章**（`identity: "-"`），因為 Apple Silicon 的 App 至少要帶 ad-hoc 簽章才能啟動；不是 Developer ID 簽章，也未經 Apple 公證，所以首次開啟仍會出現 Gatekeeper 提示。日後取得 Developer ID 憑證後，改成正式簽章與公證並移除 README 的 Gatekeeper 說明即可。
+- macOS 建置在 `afterPack` 鉤子（[`mvp/app/tools/afterPack.cjs`](mvp/app/tools/afterPack.cjs)）以 `@electron/osx-sign` 做 **ad-hoc 簽章**（`identity: "-"`），因為 Apple Silicon 的 App 至少要帶 ad-hoc 簽章才能啟動；不是 Developer ID 簽章，也未經 Apple 公證，所以首次開啟仍會出現 Gatekeeper 提示。ad-hoc 簽章一定要搭配 [`mvp/app/build/entitlements.mac.plist`](mvp/app/build/entitlements.mac.plist) 的 `com.apple.security.cs.disable-library-validation`（hardened runtime 下的 ad-hoc Electron Framework 與主程式 Team ID 不同，缺此權限會在啟動時被 dyld 拒絕——v1.20.0／v1.21.0 的 macOS 崩潰就是這個原因，v1.21.1 修正）；`afterPack` 簽完後會用 `ELECTRON_RUN_AS_NODE=1` 實際載入一次 Electron Framework 當作啟動閘門。日後取得 Developer ID 憑證後，改成正式簽章與公證並移除 README 的 Gatekeeper 說明即可。
 - 自動化流程：
   - [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)：推送 `v*` 標籤時在 `windows-latest` 建置兩個 `.exe`、產生 `SHA256SUMS.txt`，建立／更新 GitHub Release 並上傳；`workflow_dispatch` 可填 `release_tag`（例如 `v1.20.0`）附加到既有 Release，留空只上傳 Actions artifact。
   - [`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)：推送 `v*` 標籤時在 `macos-14` 建置 DMG、驗證簽章與磁碟映像、產生 `SHA256SUMS-macOS.txt`，附加到對應 Release；`workflow_dispatch` 同樣可填 `release_tag`。
