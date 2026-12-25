@@ -20,7 +20,8 @@
     "desktop:build": "vite build && electron .",
     "desktop:dev": "electron .",
     "pack": "npm run build && electron-builder --dir",
-    "dist:win": "npm run build && electron-builder --win nsis portable --x64 --publish never"
+    "dist:win": "npm run build && electron-builder --win nsis portable --x64 --publish never",
+    "dist:mac": "npm run build && electron-builder --mac dmg --arm64 --publish never"
   },
   "dependencies": {
     "@pixiv/three-vrm": "3.7.0",
@@ -57,6 +58,7 @@
       "!electron/**/*.pyc",
       "package.json"
     ],
+    "afterPack": "tools/afterPack.cjs",
     "electronLanguages": [
       "zh-TW",
       "zh-CN",
@@ -94,6 +96,41 @@
     },
     "portable": {
       "artifactName": "CatMaster-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "CatMaster-${version}-macOS-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "CatMaster-${version}-macOS-${arch}.${ext}",
+      "title": "CatMaster ${version}",
+      "window": {
+        "width": 560,
+        "height": 360
+      },
+      "contents": [
+        {
+          "x": 150,
+          "y": 180,
+          "type": "file"
+        },
+        {
+          "x": 410,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     }
   }
 }

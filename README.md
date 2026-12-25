@@ -6,7 +6,7 @@
 
 上傳一張貓照，選牠是女生還是男生——毛色、瞳色、體型、穿搭自動上身。
 
-<sub>Windows 10 / 11（64 位元）· v1.20.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
+<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.20.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 </div>
 
@@ -26,34 +26,47 @@
 
 <p align="center">
   <a href="https://github.com/drmac1970/catmaster/releases/latest">
-    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（Windows 10/11 64 位元）" width="460">
+    <img src="assets/readme/download-macos.png" alt="下載 macOS 版（Apple Silicon）" width="400">
+  </a>
+  &nbsp;
+  <a href="https://github.com/drmac1970/catmaster/releases/latest">
+    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（Windows 10/11 64 位元）" width="400">
   </a>
 </p>
 
 <p align="center">
-  <sub>安裝檔約 271 MB・免安裝版約 238 MB ｜ <a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 不需要安裝 Node.js</sub>
+  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.20.0-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
+  <sub><a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 兩平台都自帶執行環境，不需要安裝 Node.js</sub>
 </p>
 
 > [!TIP]
-> **第一次開啟被 Windows 擋住？** 看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。v1.20.0 尚未做程式碼簽章，詳見下方 [SmartScreen 說明](#smart-screen)。
+> **第一次開啟被系統擋住是正常的**（v1.20.0 尚未做程式碼簽章與 Apple 公證）：
+> - **macOS**：把 CatMaster 拖進「應用程式」後，在「應用程式」裡 **按住 Control 點擊（或按右鍵）→「開啟」→ 再按「開啟」**。若已直接雙擊而看到「Apple 無法驗證…」，請到 **「系統設定 → 隱私權與安全性」** 最下方按 **「仍要開啟」**。
+> - **Windows**：看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。
+>
+> 詳見下方 [第一次開啟說明](#first-launch)。
 
 ## 三步上桌
 
-1. **下載並執行** `CatMaster-Setup-1.20.0.exe`（安裝版），或 `CatMaster-Portable-1.20.0.exe`（免安裝，雙擊即用）。不需要安裝 Node.js。
+1. **下載並安裝**（選你的系統；兩者都自帶執行環境，**不需要安裝 Node.js**）
+   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.20.0-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 從「應用程式」開啟（第一次請見上方提示）。
+   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.20.0.exe`（安裝版），或 `CatMaster-Portable-1.20.0.exe`（免安裝，雙擊即用）。
 2. **上傳貓咪照片 → 選牠是女生還是男生**：輕敲貓人頭頂 **3 下** 打開主選單（前兩下會提示「再敲 N 下」；第一次也可以點畫面下方的提示膠囊，之後提示會自動收起）。按 **「上傳貓咪照片」**，CatMaster 會在本機讀取花色、瞳色、體型與氣質，自動決定名字、髮型與服裝，貓人立刻上桌。
-3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天（輸入列按 **✕** 或 **Esc** 可收合，平時不會擋在畫面上）。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。
+3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天（輸入列按 **✕** 或 **Esc** 可收合，平時不會擋在畫面上）。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。macOS 另外內建 Apple Silicon 專用的「啟動本機免費 AI」與台灣口音語音選項，見下方 [兩平台功能範圍](#features)。
 
 > 日常操作：平時只留貓人，左上名牌只在打開選單時出現；**輕敲頭頂 3 下**開選單、**按住貓人拖曳**搬家、**系統列圖示**可以顯示／隱藏貓咪或結束程式。想聊天時從主選單按 **「跟貓咪說話」**，對話列按 **✕** 或 **Esc** 收合，下次啟動不會自動彈出。
 
-## Windows 需要什麼
+## 系統需求（兩平台）
 
-| 項目 | 說明 |
-|---|---|
-| 系統 | Windows 10 / 11，64 位元 |
-| 顯示 | 需要可用的 WebGPU（請保持 Windows 與顯示卡驅動更新；遠端桌面或虛擬機可能無法正常顯示 3D 畫面） |
-| 下載大小 | 安裝檔約 **271 MB**、免安裝版約 **238 MB**（以 [Release 頁面](https://github.com/drmac1970/catmaster/releases/latest) 顯示為準） |
-| 第一次開啟 | 需要數秒載入 3D 貓人、動作與材質（依電腦效能而異）；**不會**在背景下載大型模型 |
-| 另外安裝（選用） | 想聊天請安裝 [Ollama](https://ollama.com/download) 並下載一個模型；不裝也能上桌、換裝、看動作與試聽語音 |
+| 項目 | macOS 版 | Windows 版 |
+|---|---|---|
+| 系統 | **macOS 13 以上、Apple Silicon**（M1 / M2 / M3 / M4 系列；未提供 Intel 版） | Windows 10 / 11，64 位元 |
+| 顯示 | 需要可用的 WebGPU（Apple Silicon 內建 GPU 與 Metal 即可） | 需要可用的 WebGPU（請保持 Windows 與顯示卡驅動更新；遠端桌面或虛擬機可能無法正常顯示 3D 畫面） |
+| 下載大小 | DMG 約 **280 MB** | 安裝檔約 **271 MB**、免安裝版約 **238 MB** |
+| 第一次開啟 | 需要數秒載入 3D 貓人、動作與材質（依電腦效能而異）；**不會**在背景下載大型模型 | 同左 |
+| 另外安裝（選用） | 想聊天請安裝 [Ollama](https://ollama.com) 或填入 API key；不裝也能上桌、換裝、看動作與試聽語音 | 同左 |
+
+實際檔案大小與 SHA-256 以 [Release 頁面](https://github.com/drmac1970/catmaster/releases/latest) 為準（Windows 的雜湊在 `SHA256SUMS.txt`，macOS 的在 `SHA256SUMS-macOS.txt`）。
 
 ## 三個畫面看 CatMaster
 
@@ -61,43 +74,51 @@
 - **主選單** — 上傳貓照 → 選女生／男生 → 自動決定花色、瞳色、體型、髮型與服裝；下方是貓咪收藏櫃。
 - **進階設定** — 貓人尺寸、衣櫃與造型、AI 對話與語音、動作與對嘴都收在抽屜裡，平常不打擾。
 
-## Windows 版功能範圍
+<a id="features"></a>
+## 兩平台功能範圍
 
-| 功能 | Windows 安裝檔 |
-|---|---|
-| 上傳貓照 → 選女／男 → 貓人上桌 | ✅ 內建（本機快速分析毛色、瞳色與花色拓撲，套用內建素體與造型） |
-| 多貓收藏櫃、敲頭 3 下選單、拖曳搬家、尺寸 50%–160% | ✅ 內建 |
-| 服裝、髮型、體型、年齡、花色微調 | ✅ 內建 |
-| 動作、表情、對嘴、系統列常駐、單一實例 | ✅ 內建 |
-| AI 對話（文字） | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key |
-| 語音朗讀 | ✅ 使用 Windows 內建語音（System.Speech）；中文語音依系統語言包而定 |
-| 完整「照片 → 生成全新 3D 模型」8 階段管線（進階設定 → 照片生成進階選項） | ➖ 未內建；需自行準備本機生成環境與模型，不隨安裝檔散布 |
-| 「啟動本機免費 AI」（MLX） | ➖ macOS Apple Silicon 專用；Windows 請用 Ollama |
-| BlueMagpie-TTS 台灣口音 | ➖ macOS 選用元件；Windows 使用系統內建語音 |
-| whisper.cpp 語音輸入 | ➖ 未內建；文字聊天仍可正常使用（進階使用者可自行安裝並設定環境變數） |
+| 功能 | macOS（Apple Silicon） | Windows |
+|---|---|---|
+| 上傳貓照 → 選女／男 → 貓人上桌 | ✅ 內建（本機快速分析毛色、瞳色與花色拓撲，套用內建素體與造型） | ✅ 內建（同左） |
+| 多貓收藏櫃、敲頭 3 下選單、拖曳搬家、尺寸 50%–160% | ✅ 內建 | ✅ 內建 |
+| 服裝、髮型、體型、年齡、花色微調 | ✅ 內建 | ✅ 內建 |
+| 動作、表情、對嘴、系統列常駐、單一實例 | ✅ 內建 | ✅ 內建 |
+| AI 對話（文字） | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key |
+| 語音朗讀（系統內建語音） | ✅ macOS 內建 `say`；中文語音依系統清單，偏好台灣腔 | ✅ Windows 內建語音（System.Speech）；中文語音依系統語言包而定 |
+| BlueMagpie-TTS 台灣口音 | ✅ 選用元件（另跑安裝腳本，約 8 GB，見下方開發者章節） | ➖ macOS 選用元件；Windows 使用系統內建語音 |
+| 「啟動本機免費 AI」（MLX） | ✅ 選用（Apple Silicon；需自備 `~/CatMaster-3d/pipeline/cat2anime/.venv` Python 環境） | ➖ 未內建；Windows 請用 Ollama |
+| 完整「照片 → 生成全新 3D 模型」8 階段管線（進階設定 → 照片生成進階選項） | ➖ 未內建；需自行準備本機生成環境與模型，不隨安裝檔散布 | ➖ 未內建（同左） |
+| whisper.cpp 語音輸入 | ➖ 未內建；文字聊天仍可正常使用（進階使用者可自行安裝並設定環境變數） | ➖ 未內建（同左） |
 
 ## 常見問題
 
-<a id="smart-screen"></a>
+<a id="first-launch"></a>
 <details>
-<summary><b>SmartScreen 說「Windows 已保護您的電腦」，該怎麼辦？</b></summary>
+<summary><b>第一次開啟被 macOS 或 Windows 擋住，該怎麼辦？</b></summary>
 
+v1.20.0 的 macOS 與 Windows 版本都尚未做程式碼簽章（macOS 未公證、Windows 未簽署 EV／OV 憑證），所以系統會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的建置機上從原始碼產生，並附上 SHA-256 供核對；請只從本儲存庫的 Releases 頁面下載。
+
+**macOS（Gatekeeper）**
+1. 打開下載的 `CatMaster-1.20.0-macOS-arm64.dmg`，把 **CatMaster** 拖進「應用程式」資料夾，再退出磁碟映像。
+2. 在「應用程式」裡對 **CatMaster** **按住 Control 點擊（或按右鍵）→「開啟」**，在對話框再按一次 **「開啟」**。
+3. 如果直接雙擊後只看到「Apple 無法驗證…」：到 **「系統設定 → 隱私權與安全性」** 往下捲，找到 CatMaster 的提示，按 **「仍要開啟」**（需要按住 Control 點擊或右鍵才能授權）。
+4. 也可以在終端機移除隔離屬性後再開：`xattr -dr com.apple.quarantine /Applications/CatMaster.app`。
+
+**Windows（SmartScreen）**
 1. 點對話框裡的 **「其他資訊」**（More info）。
 2. 再點 **「仍要執行」**（Run anyway）。
-
-v1.20.0 的安裝檔與免安裝版尚未做程式碼簽章（EV／OV 憑證預計之後補上），所以 Windows 會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的 Windows 建置機上從原始碼產生，並附上 `SHA256SUMS.txt` 供核對；請只從本儲存庫的 Releases 頁面下載。
 </details>
 
 <a id="ollama"></a>
 <details>
-<summary><b>怎麼免費跟貓人聊天？（Ollama 設定）</b></summary>
+<summary><b>怎麼免費跟貓人聊天？（Ollama 設定，macOS 與 Windows 相同）</b></summary>
 
-Windows 安裝檔不附大型語言模型；聊天需要一個 OpenAI 相容的 AI 服務。推薦免費、在本機執行的 **Ollama**：
+兩平台的安裝檔都不附大型語言模型；聊天需要一個 OpenAI 相容的 AI 服務。推薦免費、在本機執行的 **Ollama**：
 
-1. 到 <https://ollama.com/download> 安裝 Ollama（安裝後會在工作列常駐）。
-2. 開啟 PowerShell 或終端機，下載一個模型，例如：
+1. 到 <https://ollama.com/download> 安裝 Ollama（macOS 版或 Windows 版）。
+2. 開啟「終端機」（Windows 請開 PowerShell），下載一個模型，例如：
 
-   ```powershell
+   ```bash
    ollama pull qwen2.5:7b
    ```
 
@@ -109,7 +130,7 @@ Windows 安裝檔不附大型語言模型；聊天需要一個 OpenAI 相容的 
    - 按 **「儲存」** → **「測試連線」**，看到「✔ 連線成功」就可以聊天了。
 4. Ollama 不需要 API key。第一次回覆會慢一點（模型要載入記憶體），之後會快一些。
 
-> 「啟動本機免費 AI」按鈕是 macOS Apple Silicon 的 MLX 引擎，**Windows 版不適用**，按了會顯示找不到 Python 環境；Windows 請用 Ollama（或下方 API key）。Ollama 尚未設定好時，聊天會顯示連不上 AI，但上傳貓照、換裝、動作與語音試聽仍可正常使用。
+> macOS 版另有 Apple Silicon 專用的「啟動本機免費 AI」（MLX）按鈕，需自備 `~/CatMaster-3d/pipeline/cat2anime/.venv` 的 Python 環境；沒裝時用 Ollama 即可。Windows 版沒有 MLX，請用 Ollama。Ollama 尚未設定好時，聊天會顯示連不上 AI，但上傳貓照、換裝、動作與語音試聽仍可正常使用。
 </details>
 
 <a id="api-key"></a>
@@ -124,9 +145,12 @@ API key 只留存在這台電腦的使用者設定中（作業系統支援時會
 <details>
 <summary><b>貓人講話沒聲音、腔調怪怪的？</b></summary>
 
-Windows 版的語音朗讀使用 **Windows 內建語音（System.Speech）**，不需要 API key、可離線運作。若系統沒有安裝繁體中文語音，會退回使用預設語音朗讀中文，聽起來可能不自然。可到 **Windows 設定 → 時間與語言 → 語言與地區**，確認已安裝「中文（繁體）」及其中文語音；也可以先用「靜音（只顯示文字泡泡）」模式。
+兩平台都會先用**系統內建語音**，不需要 API key、可離線運作：
 
-BlueMagpie-TTS（台灣口音）與 Kokoro 是選用語音引擎，設定腳本以 macOS 為主，Windows 安裝檔使用系統語音備援。
+- **Windows**：使用 **Windows 內建語音（System.Speech）**。若系統沒有安裝繁體中文語音，會退回使用預設語音朗讀中文，聽起來可能不自然。可到 **Windows 設定 → 時間與語言 → 語言與地區**，確認已安裝「中文（繁體）」及其中文語音；也可以先用「靜音（只顯示文字泡泡）」模式。
+- **macOS**：使用 macOS 內建 `say`（清單取自系統語音，偏好台灣腔）。若聲音不自然，可到 **系統設定 → 輔助使用 → 朗讀內容 → 系統聲音 → 管理聲音** 下載「中文（台灣）」語音。
+
+**BlueMagpie-TTS（台灣口音）** 是 macOS 的選用語音引擎（約 8 GB，需執行一次安裝腳本，見下方開發者章節）；未安裝時自動退回系統語音。Kokoro 為另一個選用引擎。
 </details>
 
 <a id="privacy"></a>
@@ -136,7 +160,7 @@ BlueMagpie-TTS（台灣口音）與 Kokoro 是選用語音引擎，設定腳本�
 - **貓咪照片**：只在你自己的電腦上解碼、分析毛色與特徵，不會上傳到 CatMaster 或第三方。
 - **角色設定、收藏櫃、對話記憶**：保存在本機的使用者資料夾，不會同步到雲端。
 - **API key**：只保存在本機設定中；使用本機 Ollama 時完全不需要金鑰。
-- **語音**：Windows 版用系統內建語音朗讀；照片與文字不會因為語音功能而外傳。
+- **語音**：使用系統內建語音朗讀（macOS `say`、Windows System.Speech）；照片與文字不會因為語音功能而外傳。選用的 BlueMagpie-TTS 也在本機執行。
 - **例外**：只有你主動設定的**雲端 LLM**（OpenAI、xAI、OpenRouter 或自訂端點）會收到你送出的對話文字；改用 Ollama 即可完全在本機對話。
 - **解除安裝**：從「設定 → 應用程式」移除 CatMaster，或直接刪除免安裝版 `.exe`。既有的貓咪設定與收藏櫃會留在使用者資料夾，不會被安裝程式自動刪除。
 </details>
@@ -145,9 +169,9 @@ BlueMagpie-TTS（台灣口音）與 Kokoro 是選用語音引擎，設定腳本�
 
 ## 給開發者
 
-### 從原始碼執行
+### 從原始碼執行（macOS 與 Windows 皆可）
 
-需求：Node.js **22.12+**、npm，以及可執行 Electron 的桌面環境（本專案於 macOS Apple Silicon 開發）。
+需求：Node.js **22.12+**、npm，以及可執行 Electron 的桌面環境（本專案於 macOS Apple Silicon 開發，Windows 為相同程式碼的跨平台建置）。
 
 ```bash
 cd mvp/app
@@ -163,22 +187,26 @@ npm run build          # 只建置前端到 mvp/app/dist
 npm run desktop:dev    # 直接以 Electron 開啟（需先 build）
 npm run desktop:build  # build 後開啟 Electron
 npm run pack           # 打包目前平台的未封裝目錄到 mvp/app/release
+npm run dist:mac       # 在 macOS 上產生 Apple Silicon DMG（CatMaster-<version>-macOS-arm64.dmg）
 npm run dist:win       # 在 Windows 上產生 NSIS 安裝檔 + 免安裝版（輸出到 mvp/app/release）
 ```
 
-### 打包與發行 Windows 版
+### 打包與發行（macOS / Windows）
 
-- 設定在 [`mvp/app/package.json`](mvp/app/package.json) 的 `build` 欄位（electron-builder）：產物為 `CatMaster-Setup-<version>.exe`（NSIS 安裝版）與 `CatMaster-Portable-<version>.exe`（免安裝單檔），僅封裝 `dist/`、`electron/`、`package.json` 與正式相依套件；原始碼、備份檔與本機檔案不會進入安裝包。
-- 自動化流程在 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)：
-  - 推送 `v*` 標籤時，在 `windows-latest` 上建置兩個 `.exe`、產生 `SHA256SUMS.txt`，建立／更新對應的 GitHub Release 並上傳。
-  - 手動觸發 `workflow_dispatch` 時，可填 `release_tag`（例如 `v1.20.0`）把建置結果附加到既有 Release；留空則只上傳 Actions artifact。
-- 目前未設定程式碼簽章（流程中設 `CSC_IDENTITY_AUTO_DISCOVERY=false`）；等日後取得憑證再補上簽章步驟，README 的 SmartScreen 說明即可移除。
+- 設定在 [`mvp/app/package.json`](mvp/app/package.json) 的 `build` 欄位（electron-builder），兩平台的封裝都只含 `dist/`、`electron/`、`package.json` 與正式相依套件；原始碼、備份檔與本機檔案不會進入安裝包。
+  - **Windows**：`CatMaster-Setup-<version>.exe`（NSIS 安裝版）與 `CatMaster-Portable-<version>.exe`（免安裝單檔）。
+  - **macOS**：`CatMaster-<version>-macOS-arm64.dmg`（Apple Silicon；內含 `CatMaster.app` 與「應用程式」捷徑）。
+- macOS 建置在 `afterPack` 鉤子（[`mvp/app/tools/afterPack.cjs`](mvp/app/tools/afterPack.cjs)）以 `@electron/osx-sign` 做 **ad-hoc 簽章**（`identity: "-"`），因為 Apple Silicon 的 App 至少要帶 ad-hoc 簽章才能啟動；不是 Developer ID 簽章，也未經 Apple 公證，所以首次開啟仍會出現 Gatekeeper 提示。日後取得 Developer ID 憑證後，改成正式簽章與公證並移除 README 的 Gatekeeper 說明即可。
+- 自動化流程：
+  - [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)：推送 `v*` 標籤時在 `windows-latest` 建置兩個 `.exe`、產生 `SHA256SUMS.txt`，建立／更新 GitHub Release 並上傳；`workflow_dispatch` 可填 `release_tag`（例如 `v1.20.0`）附加到既有 Release，留空只上傳 Actions artifact。
+  - [`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)：推送 `v*` 標籤時在 `macos-14` 建置 DMG、驗證簽章與磁碟映像、產生 `SHA256SUMS-macOS.txt`，附加到對應 Release；`workflow_dispatch` 同樣可填 `release_tag`。
+- Windows 目前未設定程式碼簽章（流程中設 `CSC_IDENTITY_AUTO_DISCOVERY=false`）；等日後取得憑證再補上簽章步驟，README 的 SmartScreen 說明即可移除。
 
 ### 專案結構
 
 ```
 .
-├── .github/workflows/    # GitHub Actions：Windows 安裝檔建置與 Release 上傳
+├── .github/workflows/    # GitHub Actions：Windows 安裝檔與 macOS DMG 建置、Release 上傳
 ├── assets/readme/        # README 實機截圖、下載按鈕、Social Preview
 └── mvp/
     ├── app/              # Electron 桌面應用
@@ -190,14 +218,14 @@ npm run dist:win       # 在 Windows 上產生 NSIS 安裝檔 + 免安裝版（�
     │   │   └── motion/   # 動作播放與重定向
     │   ├── public/assets/# HDRI、PBR 貼圖、VRM / VRMA 模型
     │   ├── assets/motions/# 通用人形動作片段
-    │   └── tools/        # 貼圖／動作／語音校正等開發工具與選用安裝腳本
+    │   └── tools/        # 貼圖／動作／語音校正等開發工具、選用安裝腳本與 macOS 簽章鉤子
     └── tools/            # 程序化 PBR 貼圖產生器
 ```
 
-### 選用元件（不隨 Windows 安裝檔散布）
+### 選用元件（不隨 macOS／Windows 安裝檔散布）
 
-- **本機免費 AI（MLX）**：macOS Apple Silicon 專用，使用 `mlx_vlm.server` 與 `Qwen3-VL-8B-Instruct-4bit`；原始碼在 `mvp/app/electron/local_llm.cjs`。Windows 請改用 Ollama。
-- **預設語音（BlueMagpie-TTS）**：執行 `bash mvp/app/tools/setup-bluemagpie.sh` 一次性安裝到 `~/CatMaster-3d/`（約 8 GB 模型，不隨儲存庫散布；需 macOS／Python 3.10–3.12）。未安裝時自動回退 Kokoro 或系統內建語音，可在語音設定按「↻ 重新整理語音清單」；自訂聲線用 `tools/bluemagpie_add_voice.py`。BlueMagpie-TTS 程式碼與權重為 Apache-2.0；官方 `checkpoints/` 內建語者向量僅限研究、本 App 不下載也不使用，預設 4 個聲線向量為自製（以 Kokoro 合成語音抽取）。
+- **本機免費 AI（MLX）**：macOS Apple Silicon 專用，使用 `mlx_vlm.server` 與 `Qwen3-VL-8B-Instruct-4bit`；原始碼在 `mvp/app/electron/local_llm.cjs`。需要 `~/CatMaster-3d/pipeline/cat2anime/.venv` 的 Python 環境（或以 `CATMASTER_LLM_PY` 指定），也可用 `CATMASTER_LLM_MODEL` 換模型。Windows 請改用 Ollama。
+- **預設語音（BlueMagpie-TTS）**：執行 `bash mvp/app/tools/setup-bluemagpie.sh` 一次性安裝到 `~/CatMaster-3d/`（約 8 GB 模型，不隨儲存庫散布；需 macOS Apple Silicon／Python 3.10–3.12）。未安裝時自動回退 Kokoro 或系統內建語音，可在語音設定按「↻ 重新整理語音清單」；自訂聲線用 `tools/bluemagpie_add_voice.py`。BlueMagpie-TTS 程式碼與權重為 Apache-2.0；官方 `checkpoints/` 內建語者向量僅限研究、本 App 不下載也不使用，預設 4 個聲線向量為自製（以 Kokoro 合成語音抽取）。
 - **語音輸入（STT）**：需另行安裝 `whisper-cli` 與模型 `ggml-large-v3-turbo-q5_0.bin`；可用環境變數 `CATMASTER_STT_BIN`、`CATMASTER_STT_MODEL` 指定路徑。未安裝時文字對話仍可正常使用。
 - **完整照片 → 3D 生成管線**：`electron/pipeline.cjs` 會呼叫外部 `run_pipeline.py` 與本機 Python 環境（預設 `~/CatMaster-3d/`），需要自備 BiRefNet、TripoSG、Blender 等大型模型與工具；不隨儲存庫或安裝檔散布。
 
