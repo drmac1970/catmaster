@@ -6,7 +6,7 @@
 
 上傳一張貓照，選牠是女生還是男生——毛色、瞳色、體型、穿搭自動上身。
 
-<sub>Windows 10 / 11（64 位元）· v1.19.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
+<sub>Windows 10 / 11（64 位元）· v1.20.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 </div>
 
@@ -28,11 +28,11 @@
 </p>
 
 > [!TIP]
-> **第一次開啟被 Windows 擋住？** 看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。v1.19.0 尚未做程式碼簽章，詳見下方 [SmartScreen 說明](#smart-screen)。
+> **第一次開啟被 Windows 擋住？** 看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。v1.20.0 尚未做程式碼簽章，詳見下方 [SmartScreen 說明](#smart-screen)。
 
 ## 三步上桌
 
-1. **下載並執行** `CatMaster-Setup-1.19.0.exe`（安裝版），或 `CatMaster-Portable-1.19.0.exe`（免安裝，雙擊即用）。不需要安裝 Node.js。
+1. **下載並執行** `CatMaster-Setup-1.20.0.exe`（安裝版），或 `CatMaster-Portable-1.20.0.exe`（免安裝，雙擊即用）。不需要安裝 Node.js。
 2. **上傳貓咪照片 → 選牠是女生還是男生**：輕敲貓人頭頂 **3 下** 打開主選單（前兩下會提示「再敲 N 下」；第一次也可以點畫面下方的提示膠囊，之後提示會自動收起）。按 **「上傳貓咪照片」**，CatMaster 會在本機讀取花色、瞳色、體型與氣質，自動決定名字、髮型與服裝，貓人立刻上桌。
 3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天（輸入列按 **✕** 或 **Esc** 可收合，平時不會擋在畫面上）。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。
 
@@ -78,7 +78,7 @@
 1. 點對話框裡的 **「其他資訊」**（More info）。
 2. 再點 **「仍要執行」**（Run anyway）。
 
-v1.19.0 的安裝檔與免安裝版尚未做程式碼簽章（EV／OV 憑證預計之後補上），所以 Windows 會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的 Windows 建置機上從原始碼產生，並附上 `SHA256SUMS.txt` 供核對；請只從本儲存庫的 Releases 頁面下載。
+v1.20.0 的安裝檔與免安裝版尚未做程式碼簽章（EV／OV 憑證預計之後補上），所以 Windows 會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的 Windows 建置機上從原始碼產生，並附上 `SHA256SUMS.txt` 供核對；請只從本儲存庫的 Releases 頁面下載。
 </details>
 
 <a id="ollama"></a>
@@ -164,7 +164,7 @@ npm run dist:win       # 在 Windows 上產生 NSIS 安裝檔 + 免安裝版（�
 - 設定在 [`mvp/app/package.json`](mvp/app/package.json) 的 `build` 欄位（electron-builder）：產物為 `CatMaster-Setup-<version>.exe`（NSIS 安裝版）與 `CatMaster-Portable-<version>.exe`（免安裝單檔），僅封裝 `dist/`、`electron/`、`package.json` 與正式相依套件；原始碼、備份檔與本機檔案不會進入安裝包。
 - 自動化流程在 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)：
   - 推送 `v*` 標籤時，在 `windows-latest` 上建置兩個 `.exe`、產生 `SHA256SUMS.txt`，建立／更新對應的 GitHub Release 並上傳。
-  - 手動觸發 `workflow_dispatch` 時，可填 `release_tag`（例如 `v1.19.0`）把建置結果附加到既有 Release；留空則只上傳 Actions artifact。
+  - 手動觸發 `workflow_dispatch` 時，可填 `release_tag`（例如 `v1.20.0`）把建置結果附加到既有 Release；留空則只上傳 Actions artifact。
 - 目前未設定程式碼簽章（流程中設 `CSC_IDENTITY_AUTO_DISCOVERY=false`）；等日後取得憑證再補上簽章步驟，README 的 SmartScreen 說明即可移除。
 
 ### 專案結構
