@@ -249,13 +249,28 @@ function makeStrandMaterial(map) {
   return mat;
 }
 
+// CR-0042：確認髮絲層仍綁在「目前場景內、骨架完整」的髮片上；舊版換造型後可能殘留上一隻貓的髮絲快取。
+export function isHairStrandsValid(vrm) {
+  const hs = vrm?.scene?.userData?.__hairStrands;
+  const mesh = hs?.mesh;
+  if (!mesh || !mesh.skeleton) return false;
+  const scene = vrm.scene;
+  const inScene = (o) => { let c = o; while (c) { if (c === scene) return true; c = c.parent; } return false; };
+  if (!inScene(mesh)) return false;
+  return mesh.skeleton.bones.length > 0 && mesh.skeleton.bones.every((b) => b && inScene(b));
+}
+
 // 為 VRM 內所有髮片建立一層髮絲（同一個骨架 → 合併成單一 SkinnedMesh）
 export function buildHairStrands(vrm, opts = {}) {
-  const stats = { sourceMeshes: 0, ribbons: 0, skipped: 0, estStrands: 0, strands: 0, triangles: 0, vertices: 0, built: false };
+  const stats = { sourceMeshes: 0, usedMeshes: 0, mismatchedMeshes: 0, ribbons: 0, skipped: 0, estStrands: 0, strands: 0, triangles: 0, vertices: 0, built: false };
   if (!vrm?.scene) return stats;
   if (opts.density) P.spacing = P.spacing / opts.density;
+  const scene = vrm.scene;
+  const inScene = (o) => { let c = o; while (c) { if (c === scene) return true; c = c.parent; } return false; };
+  const oldHs = scene.userData.__hairStrands;
+  if (oldHs?.mesh) { oldHs.mesh.parent?.remove(oldHs.mesh); oldHs.mesh.geometry?.dispose?.(); scene.userData.__hairStrands = null; }
   const hairMeshes = [];
-  vrm.scene.traverse((o) => {
+  scene.traverse((o) => {
     if (!o.isMesh || !o.geometry) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     const isHairGeom = /Hair001|Hair_00_HAIR|^Hair\d*\.baked/i.test(o.name || '') && !/HairBack/i.test(o.name || '');
@@ -264,15 +279,27 @@ export function buildHairStrands(vrm, opts = {}) {
   });
   stats.sourceMeshes = hairMeshes.length;
   if (!hairMeshes.length) return stats;
+  // CR-0042（v1.19.0）：只合併骨架一致（同一組骨骼物件、順序相同，且所有骨骼都還在目前場景內）的髮片。
+  // 原本全部合併後綁到第一片髮片的骨架；若場景裡混到上一隻貓／已被移除的 HairJoint 骨架，
+  // 調整體型尺寸或動作時，被殘留骨架權重拉住的髮絲就不會跟著頭部縮放而脫離頭部。
+  const ref = hairMeshes.find((o) => o.isSkinnedMesh && o.skeleton && o.skeleton.bones.length && o.skeleton.bones.every((b) => b && inScene(b)));
+  if (!ref) return stats;
+  const refBones = ref.skeleton.bones;
+  const usable = hairMeshes.filter((o) => {
+    if (!o.isSkinnedMesh || !o.skeleton) return false;
+    const bs = o.skeleton.bones;
+    if (bs.length !== refBones.length) return false;
+    for (let i = 0; i < bs.length; i++) if (bs[i] !== refBones[i]) return false;
+    return true;
+  });
+  stats.usedMeshes = usable.length;
+  stats.mismatchedMeshes = hairMeshes.length - usable.length;
   const out = { positions: [], normals: [], uvs: [], t4: [], a2: [], skinI: [], skinW: [], indices: [] };
   const rng = mulberry32(0xC47A11);
-  let vi = 0;
-  for (const o of hairMeshes) {
+  for (const o of usable) {
     const g = o.geometry; const idxCount = g.index ? g.index.count : 0; if (!idxCount) continue;
     const groups = (g.groups && g.groups.length) ? g.groups.filter((x) => idxCount > 0) : [{ start: 0, count: idxCount }];
-    const before = stats.strands;
     buildStrandsForGeometry(g, groups, rng, out, stats);
-    vi = out.positions.length / 3;
   }
   if (!stats.strands) return stats;
   const geo = new THREE.BufferGeometry();
@@ -286,25 +313,19 @@ export function buildHairStrands(vrm, opts = {}) {
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(out.indices), 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.35, 0), 0.9);
   stats.triangles = out.indices.length / 3; stats.vertices = out.positions.length / 3;
-  const ref = hairMeshes[0];
   const mat = makeStrandMaterial(null);
-  let mesh;
-  if (ref.isSkinnedMesh && ref.skeleton) {
-    mesh = new THREE.SkinnedMesh(geo, mat);
-    mesh.bindMode = ref.bindMode;
-    mesh.bind(ref.skeleton, ref.bindMatrix.clone());
-  } else {
-    mesh = new THREE.Mesh(geo, mat);
-  }
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.bindMode = ref.bindMode;
+  mesh.bind(ref.skeleton, ref.bindMatrix.clone());
   mesh.name = 'CatMaster_HairStrands';
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   mesh.userData.__isHairStrands = true;
   mesh.renderOrder = 1;
-  // 加到第一個髮片 mesh 的父層（座標系一致）
-  if (ref.parent) ref.parent.add(mesh); else vrm.scene.add(mesh);
+  // 加到第一片髮片 mesh 的父層（座標系與骨架一致）
+  if (ref.parent) ref.parent.add(mesh); else scene.add(mesh);
   // 記錄在 vrm 上供材質同步
-  vrm.scene.userData.__hairStrands = { mesh, mat, stats };
+  scene.userData.__hairStrands = { mesh, mat, stats };
   stats.built = true;
   return stats;
 }

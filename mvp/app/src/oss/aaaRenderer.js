@@ -13,7 +13,7 @@ import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { getPBR, getClothPBR, FABRIC_STYLES } from './pbrTextures.js';
-import { buildHairStrands, syncHairStrandMaterial, hairLights, getStrandParams } from './hairStrands.js';
+import { buildHairStrands, syncHairStrandMaterial, isHairStrandsValid, hairLights, getStrandParams } from './hairStrands.js';
 
 const _keyLightWorld = new THREE.Vector3(1.38, 2.72, 2.55).normalize();
 export const uKeyDirView = uniform(new THREE.Vector3(0.42, 0.62, 0.66));
@@ -498,10 +498,10 @@ export function enhanceMaterialsForAAA(vrm, pal = null, fabricNormalMap = null) 
   const USE_PBR = q.get('pbr') !== '0' && pbrReady;
   // CR-0033：真髮絲幾何層（?strands=0 可回退原髮片）；每具 VRM 只建一次
   const USE_STRANDS = q.get('strands') !== '0';
-  if (USE_STRANDS && !vrm.scene.userData.__hairStrands) {
+  if (USE_STRANDS && !isHairStrandsValid(vrm)) {
     try { _hairStrandStats = buildHairStrands(vrm); _hairStrandsApplied = true; } catch (e) { console.warn('[hairStrands] build failed', e); }
   }
-  const hasStrands = USE_STRANDS && !!vrm.scene.userData.__hairStrands?.mesh;
+  const hasStrands = USE_STRANDS && isHairStrandsValid(vrm);
   const seen = new Set();
   const outlineSeen = new Set();
   const outlineInfo = { count: 0, adjusted: 0, samples: [] };

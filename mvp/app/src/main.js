@@ -1,4 +1,4 @@
-// CatMaster v1.18.0（CR-0041）：對話區不再常駐顯示「本機免費 AI」狀態列（移除 #engineBar），引擎狀態與啟停統一收在「進階設定 → AI 對話與語音」；其餘沿用 CR-0040 與既有功能
+// CatMaster v1.19.0（CR-0042）：修正調整貓人尺寸後頭髮脫離頭部（VRM 預取改為一次性，不再重用已被改造／釋放的 gltf 實例；髮絲層只合併骨架一致且仍在場景內的髮片，骨架無效時自動重建）；其餘沿用 CR-0041 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
@@ -69,11 +69,19 @@ loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 const libApi = window.catmaster?.library;
 const LIB_LIST_P = libApi?.list ? libApi.list().catch(() => null) : Promise.resolve(null);
 const VRM_PREFETCH = new Map();
-function loadVrmGltf(url) {
+// CR-0042（v1.19.0）：預取改為「一次性」——gltf／vrm 實例載入後會被旋轉、拆件、掛髮、換材質與 deepDispose；
+// 同一實例若被下一隻貓重用，會帶著上一隻的骨架與髮絲快取（__hairStrands）以及已釋放的資源，導致換造型後髮絲脫離頭部。
+// 只有 prefetchVrm() 會把 Promise 放進預取表；loadVrmGltf() 取用一次即刪除，未預取時每次重新 loader.loadAsync（絕不重用已取用的實例）。
+function prefetchVrm(url) {
+  if (!url) return;
   let p = VRM_PREFETCH.get(url);
   if (!p) { p = loader.loadAsync(url); VRM_PREFETCH.set(url, p); }
   p.catch(() => { if (VRM_PREFETCH.get(url) === p) VRM_PREFETCH.delete(url); });
-  return p;
+}
+function loadVrmGltf(url) {
+  const p = VRM_PREFETCH.get(url);
+  if (p) { VRM_PREFETCH.delete(url); return p; }
+  return loader.loadAsync(url);
 }
 const VRMA_LIB_P = loadVrmaLibrary(loader, './assets/vrma/').catch((e) => { console.warn('[vrma] 預載失敗，載入動作時重試：', e?.message || e); return null; });
 const MANIFEST_P = loadWardrobeManifest().catch(() => null);
@@ -88,8 +96,8 @@ const MANIFEST_P = loadWardrobeManifest().catch(() => null);
     const g = resolveGender(pal, null);
     const bodyUrl = WARDROBE_OUTFIT_STYLES[resolveOutfitStyle(pal, null, g)]?.vrm;
     const hairUrl = HAIR_STYLES[resolveHairStyle(pal, null, g)]?.vrm;
-    if (bodyUrl) loadVrmGltf(bodyUrl);
-    if (hairUrl && hairUrl !== bodyUrl) loadVrmGltf(hairUrl);
+    prefetchVrm(bodyUrl);
+    if (hairUrl && hairUrl !== bodyUrl) prefetchVrm(hairUrl);
   } catch { /* 預載失敗不影響正式載入流程 */ }
 })();
 
@@ -1523,7 +1531,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.18.0 對話區不再常駐顯示「本機免費 AI」狀態列；本機 AI 引擎狀態與啟停統一在「進階設定 → AI 對話與語音」。其餘沿用貓人尺寸 50%–160%、單一實例、拖曳位置記憶、敲頭 3 下開選單。';
+  $('genStatus').textContent = 'v1.19.0 修正調整貓人尺寸後頭髮脫離頭部（髮絲骨架與頭部保持一致，50%–160% 皆正確跟隨）；其餘沿用對話區精簡、貓人尺寸、單一實例、拖曳位置記憶與敲頭 3 下開選單。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
