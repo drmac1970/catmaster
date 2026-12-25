@@ -394,3 +394,8 @@ body.desktop.panel-open #chatDock { right: 374px; }
 .genbar, #stageProgress .bar { border-radius: 999px; }
 #bubble, #badge, #knockHud { -webkit-app-region: no-drag; }
 body.desktop #menuHint { bottom: 16px; }
+
+/* ---- CR-0036：學會敲頭開選單後，預設狀態只留貓人（名牌與底部對話列收起） ---- */
+/* 名牌：開選單或對話時才出現；底部對話列（本機 AI 狀態列＋輸入列）：有對話、開選單或出現提示訊息時才出現 */
+body.knock-learned:not(.panel-open):not(.chat-open) #badge { display: none; }
+body.knock-learned:not(.panel-open):not(.chat-open) #chatDock:not(:has(> :not([hidden]))) { display: none; }

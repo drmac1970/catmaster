@@ -382,6 +382,7 @@ export function applyCatAppearance(vrm, appearance, paletteOrKey, tail, ears = n
 
   pal.outfitStyle = outfitStyle;
   const morphInfo = applyBodyMorphFromDna(vrm, pal, outfitStyle);
+  appearance.lastMorphInfo = morphInfo; // CR-0036：提供後續只更新姿勢輪廓（不重烘焙貼圖）使用
   if (glasses) glasses.setVisible(!!morphInfo?.glasses, pal);
   if (motion?.setPostureProfile) motion.setPostureProfile(morphInfo);
   if (tail) tail.setPattern(pal);

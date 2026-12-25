@@ -1,4 +1,4 @@
-// CatMaster v1.12.0（CR-0035）：勻稱福態體態優化 — 肥胖貓人軀幹／裙襬不再氣球膨脹，手臂／大腿／小腿同步長肉，臉頰與貼臉髮束克制外擴；修正手臂外展方向；長褲胯下布料專屬增量與接縫保護（CR-0034 極簡主選單沿用）
+// CatMaster v1.13.0（CR-0036）：學會敲頭 3 下開選單後，預設狀態收起左上名牌與底部對話列（只留貓人，開選單／對話時才出現）；Fast Launch 啟動器（原始碼沒變不重建、VRM／VRMA／衣櫃與收藏櫃清單並行預載、冷啟動不再重複烘焙第二次外觀貼圖）
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
 //      ＋ PBR 細節貼圖集（膚質／髮絲／六種布料組織：法線＋ORM）＋服裝 MeshPhysicalNodeMaterial（Sheen/Clearcoat）
 //      ＋ TSL 次表面暖光／髮絲各向異性高光／顯示空間調色；維持 VRoid CC0 分件素體、AIRI、wLipSync、Kokoro AI 語音與貓尾貓耳
@@ -54,6 +54,43 @@ import { LlmChat, PRESETS, traitsSummary } from './llm/client.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
+// CR-0036：啟動分段計時（只記 performance.now 差值，零負擔；可用 window.__catmasterBootTiming() 讀取）
+const BOOT_T0 = performance.now();
+const BOOT_MARKS = {};
+function bootMark(k) { BOOT_MARKS[k] = Math.round(performance.now() - BOOT_T0); }
+window.__catmasterBootTiming = () => ({ ...BOOT_MARKS });
+
+// CR-0036：VRM／VRMA／衣櫃清單／收藏櫃清單在渲染管線與 PBR 貼圖載入的同時就先預載（原本全部串行等在前面）
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser, { mtoonMaterialPlugin: new MToonMaterialLoaderPlugin(parser, { materialType: MToonNodeMaterial }) }));
+loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+const libApi = window.catmaster?.library;
+const LIB_LIST_P = libApi?.list ? libApi.list().catch(() => null) : Promise.resolve(null);
+const VRM_PREFETCH = new Map();
+function loadVrmGltf(url) {
+  let p = VRM_PREFETCH.get(url);
+  if (!p) { p = loader.loadAsync(url); VRM_PREFETCH.set(url, p); }
+  p.catch(() => { if (VRM_PREFETCH.get(url) === p) VRM_PREFETCH.delete(url); });
+  return p;
+}
+const VRMA_LIB_P = loadVrmaLibrary(loader, './assets/vrma/').catch((e) => { console.warn('[vrma] 預載失敗，載入動作時重試：', e?.message || e); return null; });
+const MANIFEST_P = loadWardrobeManifest().catch(() => null);
+(async () => {
+  try {
+    await MANIFEST_P;
+    const pre = await LIB_LIST_P;
+    const cats = pre?.ok ? (pre.cats || []) : (libApi ? [] : Object.values(CAT_PRESETS).map((p) => ({ id: 'web_' + p.key, paletteKey: p.key })));
+    const target = cats.find((c) => c.id === (pre?.currentId ?? null)) || cats.find((c) => c.paletteKey === 'orange') || cats[0];
+    const pal = (target && (target.palette || CAT_PRESETS[target.paletteKey || inferPaletteKey(target)])) || (!target && !libApi ? CAT_PRESETS.orange : null);
+    if (!pal) return;
+    const g = resolveGender(pal, null);
+    const bodyUrl = WARDROBE_OUTFIT_STYLES[resolveOutfitStyle(pal, null, g)]?.vrm;
+    const hairUrl = HAIR_STYLES[resolveHairStyle(pal, null, g)]?.vrm;
+    if (bodyUrl) loadVrmGltf(bodyUrl);
+    if (hairUrl && hairUrl !== bodyUrl) loadVrmGltf(hairUrl);
+  } catch { /* 預載失敗不影響正式載入流程 */ }
+})();
+
 const BASE_HEIGHT = 1.56;
 const MODULAR_VRM_URL = './assets/models/cat_base_female.vrm';
 const BLAZER_VRM_URL = './assets/models/cat_blazer_female.vrm';
@@ -73,6 +110,28 @@ const KEY = 'catmaster-mvp-state-v1';
 const state = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; } })();
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
+// CR-0036：學過「敲頭頂 3 下開選單」之後，平時只留貓人，左上名牌與底部對話列（含本機 AI 狀態列）收起來；
+// 打開選單（panel-open）、叫出對話（chat-open）或出現提示訊息時才看得到。
+const KNOCK_LEARNED_KEY = 'catmaster-knock-learned';
+const MENU_SEEN_KEY = 'catmaster-menu-seen';
+const readFlag = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+let knockLearned = readFlag(KNOCK_LEARNED_KEY);
+// 既有使用者（舊版已開過選單）直接視為已學會，並把舊版長駐的底部對話列收合一次，升級後第一眼就是乾淨的預設畫面
+if (!knockLearned && readFlag(MENU_SEEN_KEY)) {
+  knockLearned = true;
+  try { localStorage.setItem(KNOCK_LEARNED_KEY, '1'); } catch {}
+  if (state.chatOpen) { state.chatOpen = false; save(); }
+}
+function setKnockLearned(v) {
+  knockLearned = !!v;
+  document.body.classList.toggle('knock-learned', knockLearned);
+  try {
+    if (knockLearned) localStorage.setItem(KNOCK_LEARNED_KEY, '1');
+    else { localStorage.removeItem(KNOCK_LEARNED_KEY); localStorage.removeItem(MENU_SEEN_KEY); } // 重看引導＝重新走一次新手流程
+  } catch {}
+}
+document.body.classList.toggle('knock-learned', knockLearned);
+
 // 多貓收藏櫃、語音偏好、閒置主動互動共用狀態
 let voicePrefs = { name: 'auto', rate: 190, muted: false };
 let curCat = null;
@@ -90,6 +149,9 @@ const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.setClearColor(0x000000, 0);
 await renderer.init();
+bootMark('rendererInit');
+// CR-0036：PBR 細節貼圖集與 HDRI／渲染管線並行預載（原本等管線完成才開始，白白多等一段序列時間）
+const pbrTexturesReady = initPBRTextures(renderer).then((v) => { bootMark('pbrReady'); return v; }).catch((e) => { console.warn('[PBR] init failed, fallback to MToon:', e?.message || e); return null; });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(26, 1, 0.08, 30);
 camera.position.set(0, 0.98, 4.0);
@@ -97,8 +159,7 @@ camera.lookAt(0, 0.88, 0);
 
 // CR-0030：WebGPU＋TSL 3A 渲染管線（HDRI IBL＋雙色溫四點棚燈＋RenderPipeline：MSAA→Bloom→SMAA→ACES→TSL 調色）
 const aaa = await createAAARenderPipeline(renderer, scene, camera, { isDesktopTransparent: isDesktop });
-// PBR 細節貼圖集（原創 CC0 程序生成）非同步預載，完成後才套用第一位角色外觀；載入失敗自動回退 MToon 服裝
-const pbrTexturesReady = initPBRTextures(renderer).catch((e) => { console.warn('[PBR] init failed, fallback to MToon:', e?.message || e); return null; });
+bootMark('renderPipeline');
 
 const holder = new THREE.Group();
 holder.rotation.y = 0;
@@ -142,9 +203,7 @@ new ResizeObserver(resize).observe(canvas.parentElement);
 new ResizeObserver(resize).observe(canvas);
 
 // ---------- 成熟開源行為控制器（AIRI + wLipSync + VRMA） ----------
-const loader = new GLTFLoader();
-loader.register((parser) => new VRMLoaderPlugin(parser, { mtoonMaterialPlugin: new MToonMaterialLoaderPlugin(parser, { materialType: MToonNodeMaterial }) }));
-loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+// CR-0036：loader 已移到模組最上方，讓 VRM／VRMA 可在管線初始化期間先行預載
 
 const blinkCtrl = createBlinkController();
 const saccadeCtrl = createIdleEyeSaccades();
@@ -191,7 +250,8 @@ function motionStatus(note) {
 async function attachMotion(vrm) {
   try {
     if (!vrm.humanoid?.getNormalizedBoneNode('hips')) throw new Error('沒有人形骨');
-    const { lib, loadMs } = await loadVrmaLibrary(loader, './assets/vrma/');
+    const pre = await VRMA_LIB_P;
+    const { lib, loadMs } = pre || await loadVrmaLibrary(loader, './assets/vrma/');
     if (avatar?.vrm !== vrm) return;
     const mp = new VrmaMotionPlayer(vrm, lib);
     mp.libMs = loadMs;
@@ -304,6 +364,7 @@ function updateOutfitButtons(style, gender = 'female') {
 
 async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOverride = null, genderOverride = null, hairOverride = null, themeOverride = null) {
   await loadWardrobeManifest();
+  if (!BOOT_MARKS.manifest) bootMark('manifest');
   const wantGender = resolveGender(paletteOrKey, genderOverride);
   const wantOutfit = resolveOutfitStyle(paletteOrKey, outfitOverride, wantGender);
   const wantHair = resolveHairStyle(paletteOrKey, hairOverride, wantGender);
@@ -340,8 +401,9 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
   const hairUrl = hairTrait.vrm;
   let gltf, vrm;
 
+  const tVrm = performance.now();
   if (hairUrl === bodyUrl) {
-    gltf = await loader.loadAsync(bodyUrl);
+    gltf = await loadVrmGltf(bodyUrl);
     vrm = gltf.userData.vrm;
     if (!vrm) throw new Error('分件素體 VRM 讀取失敗：' + bodyUrl);
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -350,8 +412,8 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
     vrm.scene.userData.__cmHairTrait = hairTrait;
   } else {
     const [baseGltf, hairDonorGltf] = await Promise.all([
-      loader.loadAsync(bodyUrl),
-      loader.loadAsync(hairUrl),
+      loadVrmGltf(bodyUrl),
+      loadVrmGltf(hairUrl),
     ]);
     gltf = baseGltf;
     vrm = gltf.userData.vrm;
@@ -363,6 +425,7 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
     mountModularHair(vrm, donorVrm, hairTrait);
     VRMUtils.deepDispose(donorVrm.scene);
   }
+  if (!BOOT_MARKS.vrmParsed) { bootMark('vrmParsed'); BOOT_MARKS.vrmMs = Math.round(performance.now() - tVrm); }
 
   vrm.scene.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
 
@@ -385,7 +448,9 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
   const tail = attachCatTail(vrm);
   const ears = hairTrait.hasBuiltinCatEars ? null : attachCatEars(vrm);
   const glasses = attachReadingGlasses(vrm);
+  const tBake = performance.now();
   const info = applyCatAppearance(vrm, appearance, palArg, tail, ears, glasses, null);
+  if (!BOOT_MARKS.appearanceBaked) { bootMark('appearanceBaked'); BOOT_MARKS.bakeMs = Math.round(performance.now() - tBake); }
   info.gender = wantGender;
   info.outfitStyle = wantOutfit;
   info.hairStyle = wantHair;
@@ -401,8 +466,12 @@ async function loadModularAvatar(paletteOrKey = 'orange', label = null, outfitOv
   updateOutfitButtons(wantOutfit, wantGender);
   syncHairSelectOptions(wantGender, wantHair);
   applyScale();
+  const tMotion = performance.now();
   await attachMotion(vrm);
-  applyCatAppearance(vrm, appearance, info, tail, ears, glasses, avatar.motion);
+  if (!BOOT_MARKS.motionAttached) { bootMark('motionAttached'); BOOT_MARKS.motionMs = Math.round(performance.now() - tMotion); }
+  // CR-0036：原在这里再跑一次完整 applyCatAppearance（全部 2K 貼圖重烘焙＋材質重建）只是為了把體態姿勢輪廓交給動作播放器；
+  // 改為只呼叫 setPostureProfile，冷啟動省下第二次全量烘焙。
+  avatar.motion?.setPostureProfile?.(appearance.lastMorphInfo);
   emoteCtrl.setTemperament?.(info.catDna?.temperament || 'gentle');
   emoteCtrl.setEmotion(vrm, 'neutral');
   $('badge').textContent = label || (info.label + '・' + (hairTrait?.label || '') + '・' + (OUTFIT_THEMES[wantTheme]?.label || outfitTrait?.label || ''));
@@ -539,6 +608,7 @@ function finishKnock() {
   hideKnockHud();
   knock.reset();
   window.__catmasterKnock.opened++;
+  setKnockLearned(true); // CR-0036：已學會敲頭開選單 → 之後預設狀態隱藏名牌與底部對話列
   openDrawer('home');
 }
 
@@ -1348,7 +1418,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.12.0 勻稱福態體態優化＋主選單極簡化：上傳貓照 → 選男／女全自動，胖瘦比例更協調；這裡保留多照投票、指定造型與 Cat DNA 微調。';
+  $('genStatus').textContent = 'v1.13.0 預設只留貓人＋Fast Launch：學會敲頭開選單後自動收起名牌與底部對話列；啟動不重建、預載並行、冷啟動少一次重複烘焙。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1406,7 +1476,8 @@ function toggleDrawer(t) {
   if (document.body.classList.contains('panel-open') && curTab === mapped) closeDrawer(); else openDrawer(t);
 }
 function markMenuSeen() {
-  try { localStorage.setItem('catmaster-menu-seen', '1'); } catch {}
+  try { localStorage.setItem(MENU_SEEN_KEY, '1'); } catch {}
+  if (!knockLearned) setKnockLearned(true); // 開過選單（敲頭或點提示）就算學會，收合後只留貓人
   $('menuHint')?.classList.remove('pulse');
 }
 window.__catmasterUi = {
@@ -1416,6 +1487,7 @@ window.__catmasterUi = {
   setCatScale: (pct) => { setCatScalePct(pct); return state.catScale; }, getCatScale: () => state.catScale,
   heightScale: () => heightScale(), holderScale: () => holder.scale.x,
   beginKnock: () => { knock.reset(); window.__catmasterKnock.opened = 0; }, replayHint: () => replayMenuHint(),
+  knockLearned: () => knockLearned, setKnockLearned: (v) => setKnockLearned(v),
 };
 $('tabs').onclick = (e) => { const t = e.target.closest('button')?.dataset?.t; if (t) setTab(t); };
 $('tabs').onkeydown = (e) => {
@@ -1438,6 +1510,7 @@ if ($('replayHint')) $('replayHint').onclick = () => replayMenuHint();
 
 function replayMenuHint({ ms = 6500, leavePanel = false } = {}) {
   if (!leavePanel) closeDrawer({ focusHint: false });
+  setKnockLearned(false); // 重看引導時恢復完整預設畫面（名牌＋底部對話列），學會後再收起
   const pill = $('menuHint'); if (!pill) return;
   pill.classList.add('pulse');
   const b = $('bubble');
@@ -1593,7 +1666,7 @@ $('aiTest').onclick = async () => {
 $('aiReset').onclick = () => { chat.reset(); persistChat(); renderHistory(); $('aiStatus').textContent = '已清空這隻貓的對話記憶'; };
 
 // ---------- 多貓收藏櫃（一鍵熱切換） ----------
-const libApi = window.catmaster?.library;
+// CR-0036：libApi 已移到模組最上方（收藏櫃清單與 VRM 預載共用）
 const GENDER_ZH = { female: '♀ 女生', male: '♂ 男生', neutral: '◈ 中性' };
 
 const ICON = {
@@ -1660,7 +1733,7 @@ function renderLib() {
   requestAnimationFrame(() => { const on = el.querySelector('.cat-card.on'); if (on && el.scrollHeight > el.clientHeight) { el.scrollTop = Math.max(0, on.offsetTop - el.offsetTop - el.clientHeight + on.offsetHeight + 6); } });
 }
 
-async function libRefresh() {
+async function libRefresh(preloaded = null) {
   if (!libApi) {
     // 瀏覽器預覽模式也內建三隻貓熱切換
     if (!LIB.cats.length) {
@@ -1673,7 +1746,8 @@ async function libRefresh() {
     renderLib();
     return LIB.cats;
   }
-  const r = await libApi.list();
+  const pre = preloaded ? await preloaded : null;
+  const r = pre?.ok ? pre : await libApi.list();
   if (r?.ok) {
     LIB.cats = r.cats || [];
     LIB.currentId = r.currentId;
@@ -1941,32 +2015,39 @@ window.catmaster?.onUiCommand?.((c) => {
 async function boot() {
   syncInputs();
   applyBg();
+  // CR-0036：原本依序等 PBR → AI 引擎探測 → 語音清單（say -v ?）→ 語音引擎 → LLM 設定 → 收藏櫃 → 才開始載入 VRM；
+  // 現在把互不相關的呼叫在第一時間全部並行，只保留「載入貓人前真正需要」的項目在關鍵路徑上。
+  const voiceReady = initVoice().catch(() => null);       // 提供問候語音偏好；與其他工作並行
+  const auxReady = Promise.allSettled([
+    (async () => { await pbrTexturesReady; bootMark('pbrReadyBoot'); })(),
+    initEngine().catch(() => null),
+    refreshVoiceStatus().catch(() => null),
+    window.catmaster?.llm ? window.catmaster.llm.getConfig().then((c) => { if (c?.ok) fillAiForm(c.config); }).catch(() => null) : null,
+  ]);
+  auxReady.then(() => bootMark('auxReady'));
+
   await pbrTexturesReady;
-  await initEngine();
-  await initVoice();
-  await refreshVoiceStatus().catch(() => null);
-
-  if (window.catmaster?.llm) {
-    const c = await window.catmaster.llm.getConfig().catch(() => null);
-    if (c?.ok) fillAiForm(c.config);
-  }
-
-  const cats = await libRefresh();
+  const cats = await libRefresh(LIB_LIST_P);
+  bootMark('libRefresh');
   const target = cats.find((c) => c.id === LIB.currentId) || cats.find((c) => c.paletteKey === 'orange') || cats[0];
+  await voiceReady;
+  bootMark('voiceReady');
   if (target) {
     await selectCat(target.id, { greet: !SELFTEST });
   } else {
     await loadModularAvatar('orange');
   }
+  bootMark('catOnStage');
   renderHistory();
   if (state.chatOpen && !SELFTEST) setChatOpen(true);
   // 首次啟動（或重設提示後）稍等問候語播完，再顯示一次「敲頭 3 下開選單」的引導氣泡
   if (!SELFTEST) {
-    let seen = false; try { seen = localStorage.getItem('catmaster-menu-seen') === '1'; } catch {}
+    let seen = readFlag(MENU_SEEN_KEY) || knockLearned;
     if (!seen) setTimeout(() => {
       if (!document.body.classList.contains('panel-open') && $('bubble').hidden && !player.speaking && !speaking) replayMenuHint({ leavePanel: true });
     }, 5200);
   }
+  bootMark('ready');
   window.__cmReady = true;
 }
 

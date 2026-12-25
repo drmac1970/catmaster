@@ -1,16 +1,18 @@
 {
   "name": "catmaster-mvp",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "CatMaster v1.12.0：勻稱福態體態優化 — 肥胖貓人軀幹／裙襬不再氣球膨脹，手臂、大腿、小腿同步長肉，臉頰與貼臉髮束克制外擴；修正手臂外展方向讓雙手自然落在身側；長褲胯下布料專屬增量與接縫保護，胖貓不露皮膚破口",
+  "description": "CatMaster v1.13.0：學會敲頭開選單後，預設狀態收起左上名牌與底部對話列（只留貓人）；啟動改為 Fast Launch，原始碼沒變不重建、VRM／貼圖／動作並行預載、冷啟動不再重複烘焙第二次外觀貼圖",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "desktop": "vite build && electron .",
+    "desktop": "node tools/launch-desktop.mjs",
+    "desktop:rebuild": "node tools/launch-desktop.mjs --build",
+    "desktop:build": "vite build && electron .",
     "desktop:dev": "electron ."
   },
   "dependencies": {
