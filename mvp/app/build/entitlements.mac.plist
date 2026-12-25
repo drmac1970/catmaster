@@ -2,26 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- CR-0045：ad-hoc 簽章的 Electron Framework 與 app 不同 cdhash／Team ID；hardened runtime 下
-       必須停用 library validation，否則啟動時 dyld 直接拒絕載入（v1.20.0／v1.21.0 的啟動崩潰原因）。 -->
-  <key>com.apple.security.cs.disable-library-validation</key>
-  <true/>
+  <!-- CR-0046（v1.21.2）：正式 Developer ID 簽章（Team ID K8297225LD）＋ hardened runtime。
+       只保留真正需要的權限：V8 JIT（Electron）、語音輸入（麥克風）。
+       v1.21.1 以前 ad-hoc 用的 com.apple.security.cs.disable-library-validation 已移除：
+       主程式、helpers 與 Electron Framework 都由同一張 Developer ID 簽章，library validation 正常通過。 -->
   <key>com.apple.security.cs.allow-jit</key>
   <true/>
   <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
   <true/>
-  <!-- 語音輸入（麥克風）與 @electron/osx-sign 預設其餘權限，維持與 1.20 之前相同的可用範圍 -->
   <key>com.apple.security.device.audio-input</key>
-  <true/>
-  <key>com.apple.security.device.bluetooth</key>
-  <true/>
-  <key>com.apple.security.device.camera</key>
-  <true/>
-  <key>com.apple.security.device.print</key>
-  <true/>
-  <key>com.apple.security.device.usb</key>
-  <true/>
-  <key>com.apple.security.personal-information.location</key>
   <true/>
 </dict>
 </plist>

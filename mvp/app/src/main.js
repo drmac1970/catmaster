@@ -1,4 +1,4 @@
-// CatMaster v1.21.1（CR-0045 macOS 簽章修正；CR-0044）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
+// CatMaster v1.21.2（CR-0046 macOS Developer ID 簽章＋Apple 公證；功能同 CR-0045／CR-0044）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
 //      （CR-0043）預設畫面只留貓人——名牌 #badge 只在打開選單時顯示；對話列 #chatbar 只在主動開啟對話時顯示，新增 ✕ 收合鈕與 Esc 收合，且不再跨啟動自動打開；其餘沿用 CR-0042 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
@@ -1546,7 +1546,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.21.1 修正 macOS 版啟動簽章（v1.20.0／v1.21.0 的 DMG 會顯示「無法打開 CatMaster」）。v1.21 新增：主選單「V2 藍圖」分頁與貓人分享卡（分享卡底部帶 CatMaster 來源連結）；V2 提示只在主動想看更多時出現、可收起，不追蹤也不回傳資料。其餘沿用 v1.20 的預設只留貓人、髮絲修正與敲頭 3 下開選單。';
+  $('genStatus').textContent = 'v1.21.2 的 macOS 版已由 LiteSpring 以 Developer ID 簽章並經 Apple 公證（下載後拖進「應用程式」即可開啟，不需調整安全設定）。功能與 v1.21.1 相同：主選單「V2 藍圖」分頁與貓人分享卡（分享卡底部帶 CatMaster 來源連結）；V2 提示只在主動想看更多時出現、可收起，不追蹤也不回傳資料。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {

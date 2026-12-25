@@ -1,6 +1,6 @@
 {
   "name": "catmaster-mvp",
-  "version": "1.21.1",
+  "version": "1.21.2",
   "private": true,
   "license": "Apache-2.0",
   "author": "LiteSpring Capital Co., Ltd.",
@@ -21,7 +21,8 @@
     "desktop:dev": "electron .",
     "pack": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win nsis portable --x64 --publish never",
-    "dist:mac": "npm run build && electron-builder --mac dmg --arm64 --publish never"
+    "dist:mac": "npm run build && electron-builder --mac dmg --arm64 --publish never",
+    "release:mac": "bash tools/release-mac.sh"
   },
   "dependencies": {
     "@pixiv/three-vrm": "3.7.0",
@@ -100,7 +101,6 @@
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.entertainment",
-      "identity": null,
       "target": [
         {
           "target": "dmg",
@@ -109,7 +109,12 @@
           ]
         }
       ],
-      "artifactName": "CatMaster-${version}-macOS-${arch}.${ext}"
+      "artifactName": "CatMaster-${version}-macOS-${arch}.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
+      "notarize": false
     },
     "dmg": {
       "artifactName": "CatMaster-${version}-macOS-${arch}.${ext}",
@@ -131,6 +136,7 @@
           "path": "/Applications"
         }
       ]
-    }
+    },
+    "afterSign": "tools/afterSign.cjs"
   }
 }
