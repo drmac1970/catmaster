@@ -263,6 +263,13 @@ function cleanHistory(arr) {
     .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
 }
 
+// CR-0040：視窗位置統一用 {x,y,width,height}（相容舊版 w/h）
+function normalizeBounds(b) {
+  if (!b || typeof b.x !== 'number' || typeof b.y !== 'number') return null;
+  const width = Math.round(b.width ?? b.w), height = Math.round(b.height ?? b.h);
+  if (!Number.isFinite(b.x) || !Number.isFinite(b.y) || !Number.isFinite(width) || !Number.isFinite(height)) return null;
+  return { x: Math.round(b.x), y: Math.round(b.y), width, height };
+}
 const DEFAULT_PREFS = { voice: { name: 'auto', rate: 190, muted: false }, idle: { enabled: true }, alwaysOnTop: true, clickThrough: true, windowBounds: null };
 function getPrefs(p) {
   const pr = p?.prefs || {};
@@ -271,7 +278,7 @@ function getPrefs(p) {
     idle: { ...DEFAULT_PREFS.idle, ...(pr.idle || {}) },
     alwaysOnTop: pr.alwaysOnTop !== false,
     clickThrough: pr.clickThrough !== false,
-    windowBounds: pr.windowBounds && typeof pr.windowBounds.x === 'number' ? pr.windowBounds : null,
+    windowBounds: normalizeBounds(pr.windowBounds),
   };
 }
 
@@ -286,7 +293,7 @@ function setPrefs(patch = {}) {
   if (typeof patch.alwaysOnTop === 'boolean') cur.alwaysOnTop = patch.alwaysOnTop;
   if (typeof patch.clickThrough === 'boolean') cur.clickThrough = patch.clickThrough;
   if (patch.windowBounds && typeof patch.windowBounds.x === 'number' && typeof patch.windowBounds.y === 'number') {
-    cur.windowBounds = { x: Math.round(patch.windowBounds.x), y: Math.round(patch.windowBounds.y), w: Math.round(patch.windowBounds.w || 460), h: Math.round(patch.windowBounds.h || 620) };
+    cur.windowBounds = normalizeBounds(patch.windowBounds);
   }
   p.prefs = cur; save(p); return cur;
 }

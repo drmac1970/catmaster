@@ -41,12 +41,13 @@ function visibleEnough(b) {
   return screen.getAllDisplays().some((d) => { const a = d.workArea; const ix = Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x); const iy = Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y); return ix >= Math.min(160, b.width * 0.4) && iy >= Math.min(200, b.height * 0.4); });
 }
 function restoreBounds(def) {
-  const w = profile.getPrefs().window;
+  // CR-0040：修正鍵名不一致（以前存 patch.window、讀 prefs.window，profile 兩邊都不認得，拖曳位置其實從沒被記住）
+  const w = profile.getPrefs().windowBounds;
   if (w && w.width >= 260 && w.height >= 320 && w.width <= 4000 && w.height <= 4000 && visibleEnough(w)) return { bounds: w, restored: true };
   return { bounds: def, restored: false, reason: w ? 'offscreen' : 'none' };
 }
 function attachWindowState(win, { debounceMs = 600, onSaved } = {}) {
-  let t = 0; const saveNow = () => { if (win.isDestroyed()) return; const b = win.getBounds(); profile.setPrefs({ window: b }); onSaved && onSaved(b); };
+  let t = 0; const saveNow = () => { if (win.isDestroyed()) return; const b = win.getBounds(); profile.setPrefs({ windowBounds: { x: b.x, y: b.y, width: b.width, height: b.height } }); onSaved && onSaved(b); };
   const deb = () => { clearTimeout(t); t = setTimeout(saveNow, debounceMs); };
   win.on('move', deb); win.on('resize', deb); win.on('close', () => { clearTimeout(t); saveNow(); });
   return { saveNow };

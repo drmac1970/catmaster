@@ -1,4 +1,5 @@
-// CatMaster v1.16.0（CR-0038／CR-0039）：預設語音 BlueMagpie-TTS（台灣口音，依公／母貓自動切換男聲／女聲，可自訂聲線，Kokoro／系統語音回退）；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
+// CatMaster v1.17.0（CR-0040）：修正貓人尺寸（鏡頭固定以 160% 滿版取景，holder.scale 真正縮放 50%–160%；抽屜打開時左側完整預覽）；結束按鈕防連點；重複啟動通知（alreadyRunning）；開啟選單／對話等沿用既有功能
+//      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
 //      ＋ PBR 細節貼圖集（膚質／髮絲／六種布料組織：法線＋ORM）＋服裝 MeshPhysicalNodeMaterial（Sheen/Clearcoat）
@@ -48,7 +49,7 @@ import {
   rankIdentityMatches,
 } from './oss/catAppearance.js';
 import { createVoiceInput } from './oss/voiceInput.js';
-import { createKnockDetector, clampCatScale, formatCatScale, autoNickname, CAT_SCALE_DEFAULT } from './oss/menuUi.js';
+import { createKnockDetector, clampCatScale, formatCatScale, autoNickname, CAT_SCALE_DEFAULT, CAT_SCALE_MAX } from './oss/menuUi.js';
 import { SpeechPlayer } from './lipsync/speech.js';
 import { PIPELINE, STATUS_LABEL } from './pipeline.js';
 import { LlmChat, PRESETS, traitsSummary } from './llm/client.js';
@@ -99,7 +100,16 @@ const MALE_BLAZER_VRM_URL = './assets/models/cat_male_blazer.vrm';
 const MALE_CASUAL_VRM_URL = './assets/models/cat_male_casual.vrm';
 const isDesktop = new URLSearchParams(location.search).get('mode') === 'desktop' || !!window.catmaster?.isDesktop;
 document.body.classList.toggle('desktop', isDesktop);
-if (isDesktop && window.catmaster?.quit) { $('quitBtn').hidden = false; $('quitBtn').onclick = () => window.catmaster.quit(); }
+if (isDesktop && window.catmaster?.quit) {
+  const qb = $('quitBtn'); qb.hidden = false;
+  // CR-0040：同一顆按鈕只送一次結束指令（連點不會重入）；3 秒內若視窗仍在才恢復可按
+  qb.onclick = () => {
+    if (qb.dataset.quitting) return;
+    qb.dataset.quitting = '1'; qb.disabled = true;
+    window.catmaster.quit();
+    setTimeout(() => { delete qb.dataset.quitting; qb.disabled = false; }, 3000);
+  };
+}
 
 const SELFTEST = new URLSearchParams(location.search).get('selftest') === '1';
 const DEFAULTS = {
@@ -206,26 +216,44 @@ scene.add(holder);
 let avatar = null; // { kind: 'vrm', isModular: boolean, vrm, motion, appearance, tail, paletteKey }
 let cameraLocked = false; // selftest 截圖用
 
-function heightScale() { return clampCatScale(state.catScale ?? CAT_SCALE_DEFAULT) * (state.heightCm / 100) / BASE_HEIGHT; }
-function applyScale() {
+// CR-0040（v1.17.0）：尺寸修正——鏡頭固定以「最大尺寸 160%」的範圍取景，實際大小只由 holder.scale 決定。
+// 舊版 applyScale 會同時把鏡頭拉遠／拉近（frameCamera 用 heightScale），兩者互相抵銷，拖動尺寸滑桿畫面完全不變。
+const VIEW_SCALE_ENV = CAT_SCALE_MAX;
+function proportionScale() { return (state.heightCm / 100) / BASE_HEIGHT; }
+function catScaleNow() { return clampCatScale(state.catScale ?? CAT_SCALE_DEFAULT); }
+function heightScale() { return catScaleNow() * proportionScale(); }
+function applyScale(reframe = false) {
   holder.scale.setScalar(heightScale());
-  if (!cameraLocked) frameCamera();
-  aaa.setContactScale(0.88 + 0.38 * state.body);
+  if (reframe) frameCamera();
+  aaa.setContactScale((0.88 + 0.38 * state.body) * catScaleNow());
 }
 
 function frameCamera() {
   if (cameraLocked) return;
-  const H = BASE_HEIGHT * heightScale();
+  const H = BASE_HEIGHT * proportionScale() * VIEW_SCALE_ENV;
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const needV = H * 1.38, needW = H * 0.92;
-  const d = Math.max(needV / (2 * t), needW / (2 * t * Math.max(0.2, camera.aspect)));
+  const cw = canvas.clientWidth || 0, chh = canvas.clientHeight || 0;
+  const aspect = Math.max(0.2, camera.aspect);
+  // CR-0040：抽屜打開時，貓人只佔左側可見區域（右邊被抽屜蓋住）。鏡頭固定以「160% 仍完整放進左側區域」取景，
+  // 拖尺寸滑桿時 holder.scale 仍會 1:1 變化，預覽不會被抽屜遮住或切到左邊界。
+  const panelEl = isDesktop && document.body.classList.contains('panel-open') ? document.getElementById('panel') : null;
+  const pr = panelEl?.getBoundingClientRect?.();
+  const pw = pr && pr.width > 0 ? Math.max(0, Math.min(cw, cw - pr.left)) : 0;
+  let dx = 0, dW = needW / (2 * t * aspect);
+  if (pw > 0 && cw > 0 && chh > 0) {
+    const pad = 8, gap = 6;
+    const availW = Math.max(120, cw - pw - gap - pad);
+    const cx = pad + availW / 2;
+    dx = Math.round(cw / 2 - cx);
+    dW = (needW * cw) / (2 * t * aspect * availW);
+  }
+  const d = Math.max(needV / (2 * t), dW);
+  if (pw > 0 && cw > 0 && chh > 0) camera.setViewOffset(cw, chh, dx, 0, cw, chh);
+  else if (camera.view) camera.clearViewOffset();
   camera.position.set(0, H * 0.62, d);
   camera.lookAt(0, H * 0.57, 0);
   camera.updateProjectionMatrix();
-  const pw = isDesktop && document.body.classList.contains('panel-open') ? (document.getElementById('panel')?.getBoundingClientRect().width || 0) : 0;
-  const cw = canvas.clientWidth || 0, chh = canvas.clientHeight || 0;
-  if (pw > 0 && cw > 0 && chh > 0) camera.setViewOffset(cw, chh, Math.round(Math.min(pw, cw * 0.62) / 2), 0, cw, chh);
-  else if (camera.view) camera.clearViewOffset();
 }
 
 function resize() {
@@ -1197,7 +1225,7 @@ $('cAccent').oninput = (e) => { state.colors.accent = e.target.value; save(); ap
 $('cEye').oninput = (e) => { state.eye = e.target.value; save(); applyManualColorTweaks(); };
 $('cOutfit').oninput = (e) => { state.outfit = e.target.value; save(); applyManualColorTweaks(); };
 $('pattern').onchange = (e) => { state.pattern = e.target.value; save(); };
-$('height').oninput = (e) => { state.heightCm = +e.target.value; $('heightVal').textContent = state.heightCm + ' cm'; applyScale(); save(); };
+$('height').oninput = (e) => { state.heightCm = +e.target.value; $('heightVal').textContent = state.heightCm + ' cm'; applyScale(true); save(); };
 $('body').oninput = (e) => { state.body = +e.target.value; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))]; applyScale(); save(); };
 // CR-0034：桌面貓人尺寸（50%–160%，即時縮放、記住設定；與身高比例相乘）
 function applyCatScaleUi() {
@@ -1495,7 +1523,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.16.0 預設語音 BlueMagpie-TTS（台灣口音、依性別自動選聲、可自訂）；按住 3D 貓人拖曳即可搬到螢幕新位置並記住，敲頭 3 下開選單不變。';
+  $('genStatus').textContent = 'v1.17.0 貓人尺寸 50%–160% 即時縮放（抽屜打開時左側完整預覽）；同一時間只會有一隻貓，按一次結束就真正關閉；拖曳搬動位置會記住，敲頭 3 下開選單不變。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -2111,6 +2139,13 @@ window.catmaster?.onUiCommand?.((c) => {
   if (!c) return; markActivity();
   if (c.cmd === 'open') openDrawer(c.tab || 'home');
   else if (c.cmd === 'chat') setChatOpen(true);
+  else if (c.cmd === 'alreadyRunning') {
+    // CR-0040：重複啟動時只把既有貓人叫回最上層，用泡泡告訴使用者不用再開第二隻
+    const b = $('bubble'); if (b) {
+      b.className = 'idle'; b.textContent = '💭 我已經在桌面上囉～（只會有一隻貓）'; b.hidden = false;
+      clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { b.hidden = true; b.className = ''; }, 2800);
+    }
+  }
   else if (c.cmd === 'voiceToggle') toggleVoiceInput(c.source || 'tray');
   else if (c.cmd === 'clickThrough') setClickThrough(!!c.value, 'tray');
 });

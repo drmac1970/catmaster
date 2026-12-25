@@ -4,6 +4,14 @@
 const { app, BrowserWindow, screen, ipcMain, globalShortcut, session, systemPreferences } = require('electron');
 const path = require('path');
 if (process.env.CATMASTER_USERDATA) app.setPath('userData', process.env.CATMASTER_USERDATA); // 測試用：獨立 userData，不動正式設定
+// CR-0040（v1.17.0）：單一實例鎖。以前重複啟動（雙擊 start-catmaster.command、npm run desktop）會疊出多隻貓在同一個位置，
+// 按一次結束只關掉最上面那隻、下面那隻立刻露出來，看起來像「結束後又馬上打開」，要按好幾次才全關。
+// 第二個實例直接退出，並通知第一個實例把貓人叫回最上層。
+const gotSingleInstanceLock = typeof app.requestSingleInstanceLock === 'function' ? app.requestSingleInstanceLock() : true;
+if (!gotSingleInstanceLock) {
+  app.quit();
+  return; // CommonJS 模組最上層 return：不再建立視窗、Tray 或任何 IPC
+}
 const profile = require('./profile.cjs');
 const localLlm = require('./local_llm.cjs');
 const shellUi = require('./shell_ui.cjs');
@@ -23,6 +31,13 @@ function registerVoiceHotkey() {
   if (!voiceHotkeyOk) console.warn('[voice] 全域熱鍵註冊失敗，可能已被其他程式佔用：', VOICE_HOTKEY);
 }
 let win = null, trayApi = null, winState = null;
+let quitting = false;
+function quitApp() {
+  if (quitting) return;
+  quitting = true;
+  try { trayApi?.tray?.destroy?.(); } catch {}
+  app.quit();
+}
 const APP_DIR = path.join(__dirname, '..');
 
 function loadAppPage(w) {
@@ -72,13 +87,14 @@ function createWindow() {
   win = new BrowserWindow({
     ...rb.bounds,
     transparent: true, frame: false, hasShadow: false, resizable: true,
+    acceptFirstMouse: true, // CR-0040：貓人視窗通常不是前景 App，第一個點擊就要生效（不必先點一下激活視窗）
     alwaysOnTop: prefs.alwaysOnTop !== false, backgroundColor: '#00000000', title: 'CatMaster',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
   if (prefs.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating');
   if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   winState = shellUi.attachWindowState(win);
-  try { trayApi = shellUi.setupTray(win, { getLlmStatus: localLlm.status, startLlm: localLlm.start, stopLlm: localLlm.stop, quit: () => app.quit() }); } catch (e) { console.warn('[tray] 無法建立系統列圖示：', e.message); }
+  try { trayApi = shellUi.setupTray(win, { getLlmStatus: localLlm.status, startLlm: localLlm.start, stopLlm: localLlm.stop, quit: quitApp }); } catch (e) { console.warn('[tray] 無法建立系統列圖示：', e.message); }
   const needBootBuild = process.env.CATMASTER_BOOT_BUILD === '1' && !process.env.VITE_DEV_URL;
   if (needBootBuild) {
     startBootBuild(win); // 先註冊 did-finish-load 再載入 splash，避免競態
@@ -140,7 +156,16 @@ ipcMain.handle('voice:ensureMic', async () => {
     return { ok: !!granted, status: granted ? 'granted' : 'denied', error: granted ? null : '沒有取得麥克風權限，請到「系統設定 → 隱私權與安全性 → 麥克風」打開 CatMaster。' };
   } catch (e) { return { ok: true, status: 'unknown' }; }
 });
-ipcMain.on('catmaster:quit', () => app.quit());
+ipcMain.on('catmaster:quit', quitApp);
+// CR-0040：有人再次啟動 CatMaster 時，不另開新實例，只把既有貓人叫回眼前
+app.on('second-instance', () => {
+  try {
+    if (!win || win.isDestroyed()) return;
+    if (!win.isVisible()) win.show();
+    win.moveTop?.(); win.focus?.();
+    win.webContents.send('ui:command', { cmd: 'alreadyRunning' });
+  } catch {}
+});
 app.whenReady().then(() => { setupVoicePermissions(); stt.registerStt(ipcMain); createWindow(); registerVoiceHotkey(); });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} try { stt.cancelStt(); } catch {} });
 app.on('window-all-closed', () => app.quit());
