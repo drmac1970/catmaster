@@ -21,16 +21,16 @@
   <img src="assets/readme/showcase.png" alt="CatMaster 實機畫面：左為透明置頂桌面上的 3D 貓人，中為主選單與貓咪收藏櫃，右為進階設定（貓人尺寸、衣櫃、AI 與語音）" width="880">
 </p>
 <p align="center">
-  <sub><b>macOS 實機畫面</b>（v1.20.0；Windows 版介面相同）— 左：透明置頂桌面・中：主選單・右：進階設定</sub>
+  <sub><b>macOS 實機畫面</b>（Windows 版介面相同；截圖為 v1.20.0，v1.21 新增的「V2 藍圖」分頁與分享卡未入鏡）— 左：透明置頂桌面・中：主選單・右：進階設定</sub>
 </p>
 
 <p align="center">
   <a href="https://github.com/drmac1970/catmaster/releases/latest">
-    <img src="assets/readme/download-macos.png" alt="下載 macOS 版（Apple Silicon）" width="400">
+    <img src="assets/readme/download-macos.png" alt="下載 macOS 版（v1.21.1，Apple Silicon）" width="400">
   </a>
   &nbsp;
   <a href="https://github.com/drmac1970/catmaster/releases/latest">
-    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（Windows 10/11 64 位元）" width="400">
+    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（v1.21.1，Windows 10/11 64 位元）" width="400">
   </a>
 </p>
 
