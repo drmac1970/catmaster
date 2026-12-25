@@ -11,6 +11,13 @@
 </div>
 
 <p align="center">
+  <img src="assets/readme/demo.gif" alt="13 秒實機示範：桌面上的 3D 貓人 → 主選單上傳貓照 → 進階設定調整尺寸 → 貓人揮手打招呼 → 語音對話列" width="440">
+</p>
+<p align="center">
+  <sub><b>13 秒實機示範</b>（macOS 實機錄影，循環播放；Windows 版介面相同）</sub>
+</p>
+
+<p align="center">
   <img src="assets/readme/showcase.png" alt="CatMaster 實機畫面：左為透明置頂桌面上的 3D 貓人，中為主選單與貓咪收藏櫃，右為進階設定（貓人尺寸、衣櫃、AI 與語音）" width="880">
 </p>
 <p align="center">
@@ -24,7 +31,7 @@
 </p>
 
 <p align="center">
-  <sub>安裝檔約 271 MB・免安裝版約 237 MB ｜ <a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 不需要安裝 Node.js</sub>
+  <sub>安裝檔約 271 MB・免安裝版約 238 MB ｜ <a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 不需要安裝 Node.js</sub>
 </p>
 
 > [!TIP]
@@ -44,7 +51,7 @@
 |---|---|
 | 系統 | Windows 10 / 11，64 位元 |
 | 顯示 | 需要可用的 WebGPU（請保持 Windows 與顯示卡驅動更新；遠端桌面或虛擬機可能無法正常顯示 3D 畫面） |
-| 下載大小 | 安裝檔約 **271 MB**、免安裝版約 **237 MB**（以 [Release 頁面](https://github.com/drmac1970/catmaster/releases/latest) 顯示為準） |
+| 下載大小 | 安裝檔約 **271 MB**、免安裝版約 **238 MB**（以 [Release 頁面](https://github.com/drmac1970/catmaster/releases/latest) 顯示為準） |
 | 第一次開啟 | 需要數秒載入 3D 貓人、動作與材質（依電腦效能而異）；**不會**在背景下載大型模型 |
 | 另外安裝（選用） | 想聊天請安裝 [Ollama](https://ollama.com/download) 並下載一個模型；不裝也能上桌、換裝、看動作與試聽語音 |
 
