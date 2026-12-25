@@ -1,7 +1,7 @@
 // CatMaster MVP 桌面殼：透明、無邊框、置頂，站在工作區（Dock / 工作列上緣）底部
 // CR-0018（v0.8.0）：精簡收合式操作列、點擊穿透（透明處滑鼠穿到桌面）、角色檔案（記住最後的 VRM）、AI 對話（OpenAI-compatible）
 // CR-0019（v0.9.0）：多貓收藏櫃（library:*）、內建本機免費 AI 引擎一鍵啟停（localLlm:*）、語音清單／語速、系統列 Tray、視窗位置記憶、使用者偏好（prefs:*）
-const { app, BrowserWindow, screen, ipcMain, globalShortcut, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, globalShortcut, session, systemPreferences, shell, dialog } = require('electron');
 const path = require('path');
 if (process.env.CATMASTER_USERDATA) app.setPath('userData', process.env.CATMASTER_USERDATA); // 測試用：獨立 userData，不動正式設定
 // CR-0040（v1.17.0）：單一實例鎖。以前重複啟動（雙擊 start-catmaster.command、npm run desktop）會疊出多隻貓在同一個位置，
@@ -155,6 +155,33 @@ ipcMain.handle('voice:ensureMic', async () => {
     const granted = await systemPreferences.askForMediaAccess('microphone');
     return { ok: !!granted, status: granted ? 'granted' : 'denied', error: granted ? null : '沒有取得麥克風權限，請到「系統設定 → 隱私權與安全性 → 麥克風」打開 CatMaster。' };
   } catch (e) { return { ok: true, status: 'unknown' }; }
+});
+// CR-0044（v1.21.0）：V2 藍圖外部連結——只允許開啟 CatMaster 專案網址（不讓 renderer 任意開頁面）
+ipcMain.handle('catmaster:openExternal', async (_e, { url } = {}) => {
+  try {
+    const u = new URL(String(url || ''));
+    if (u.protocol !== 'https:' || u.origin !== 'https://github.com' || !(u.pathname === '/drmac1970/catmaster' || u.pathname.startsWith('/drmac1970/catmaster/'))) {
+      return { ok: false, error: '只允許開啟 CatMaster 專案連結' };
+    }
+    await shell.openExternal(u.toString());
+    return { ok: true, url: u.toString() };
+  } catch (e) { return { ok: false, error: e.message || String(e) }; }
+});
+// CR-0044（v1.21.0）：貓人分享卡存檔（PNG；由使用者用系統對話框選路徑，不自動寫入、不上傳）
+ipcMain.handle('catmaster:saveShareCard', async (_e, { dataUrl, suggestedName } = {}) => {
+  try {
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+    if (!m) return { ok: false, error: '分享卡資料格式不正確' };
+    const buf = Buffer.from(m[1], 'base64');
+    if (!buf.length || buf.length > 24 * 1024 * 1024) return { ok: false, error: '分享卡大小超出限制' };
+    const safe = String(suggestedName || 'CatMaster-share.png').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').slice(0, 80) || 'CatMaster-share';
+    const name = /\.png$/i.test(safe) ? safe : safe + '.png';
+    const opts = { title: '儲存貓人分享卡', defaultPath: path.join(app.getPath('pictures'), name), filters: [{ name: 'PNG 圖片', extensions: ['png'] }] };
+    const r = win && !win.isDestroyed() ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    await require('fs').promises.writeFile(r.filePath, buf);
+    return { ok: true, path: r.filePath, bytes: buf.length };
+  } catch (e) { return { ok: false, error: e.message || String(e) }; }
 });
 ipcMain.on('catmaster:quit', quitApp);
 // CR-0040：有人再次啟動 CatMaster 時，不另開新實例，只把既有貓人叫回眼前

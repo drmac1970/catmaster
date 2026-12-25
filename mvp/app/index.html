@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
-<title>CatMaster v1.20.0</title>
+<title>CatMaster v1.21.0</title>
 <style>
 /* CR-0037：啟動進度卡——在主程式載入前就先出現（靜態 HTML），之後由 src/main.js 更新真實進度並在完成後淡出 */
 #bootSplash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; animation: cmBootIn .28s ease .35s both; }
@@ -33,7 +33,7 @@
     <div class="bs-meta"><span id="bootStage">啟動中…</span><span class="bs-pct" id="bootPct">0%</span></div>
   </div>
 </div>
-<div id="banner">CatMaster v1.20.0：預設畫面只留貓人——左上名牌只在打開選單時出現，底部對話列只在主動開啟對話時出現（可按 ✕ 或 Esc 收合，下次啟動不再自動打開）。</div>
+<div id="banner">CatMaster v1.21.0：預設畫面只留貓人——名牌只在打開選單時出現、對話列只在主動開啟對話時出現（✕ 或 Esc 收合）。新增「V2 藍圖」分頁與貓人分享卡；V2 提示只在需要時出現、可收起、不上傳任何資料。</div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="bubble" hidden></div>
@@ -47,6 +47,10 @@
     <span class="mh-or">或點這裡</span>
   </button>
   <div id="chatDock">
+    <div id="nudgeChat" class="v2-nudge v2-nudge-chat" hidden>
+      <p><b>想更像你家貓？</b>V2 的 <b>My Cat Forge</b> 正在開發：用三視圖生成你家貓專屬的 3D 貓人。</p>
+      <div class="v2-nudge-act"><button type="button" class="v2-link" data-v2-open="chat">看 V2 藍圖 →</button><button type="button" class="v2-x" data-v2-dismiss="chat" aria-label="收起 V2 提示">✕</button></div>
+    </div>
     <div id="chatHist" hidden><div class="ch-head"><b>💬 對話紀錄・<span id="chHistName">貓咪</span></b><span id="chHistCount" class="hint"></span><button id="chClear" title="清空這隻貓的對話記憶">清空對話</button><button id="chClose" title="收合">✕</button></div><div id="chList"></div></div>
     <div id="voiceHud" hidden><span class="vh-dot"></span><span id="voiceHudText">🎤 聆聽中…</span><span class="vh-level"><i id="voiceLevelFill"></i></span></div>
     <div id="chatStatus" hidden></div>
@@ -58,7 +62,7 @@
   <header class="pn-head">
     <div class="pn-brand">
       <span class="pn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></span>
-      <b>CatMaster</b><span class="pn-ver">v1.20</span>
+      <b>CatMaster</b><span class="pn-ver">v1.21</span>
     </div>
     <div class="pn-head-btns">
       <button id="quitBtn" type="button" title="結束 CatMaster" aria-label="結束 CatMaster" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v8"/><path d="M7.6 7.3a7 7 0 1 0 8.8 0"/></svg></button>
@@ -68,6 +72,7 @@
   <nav id="tabs" role="tablist" aria-label="選單分頁">
     <button type="button" role="tab" data-t="home" aria-selected="true" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.4v-5H9.4v5H5a1 1 0 0 1-1-1z"/></svg>主選單</button>
     <button type="button" role="tab" data-t="adv" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h5M14 7h6M4 12h10M18 12h2M4 17h3M11 17h9"/><circle cx="11.5" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="17" r="2"/></svg>進階設定</button>
+    <button type="button" role="tab" data-t="v2" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l1.9 4.9 4.9 1.9-4.9 1.9L12 17.1l-1.9-4.9-4.9-1.9 4.9-1.9z"/><path d="M18.6 16.4l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>V2 藍圖</button>
   </nav>
   <div id="panelBody">
 
@@ -111,6 +116,10 @@
           <div class="qdone-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4L19 7"/></svg></div>
           <div class="qdone-copy"><b id="qDoneName">貓人已上桌！</b><span id="qDoneMeta"></span></div>
           <button id="qAgain" type="button" class="btn-soft btn-small">再變身一隻</button>
+          <div class="v2-nudge v2-nudge-inline" id="nudgeForge" hidden>
+            <p><b>想更像你家貓？</b>V1 用內建素體依花色調整；V2 的 <b>My Cat Forge</b> 會用三視圖生成你家貓專屬的 3D 貓人（開發中）。</p>
+            <div class="v2-nudge-act"><button type="button" class="v2-link" data-v2-open="forge">看 V2 藍圖 →</button><button type="button" class="v2-x" data-v2-dismiss="forge" aria-label="收起 V2 提示">✕</button></div>
+          </div>
         </div>
       </div>
 
@@ -123,11 +132,16 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.2h14v9.6h-7.6l-4 3v-3H5z"/></svg>
           跟貓咪說話
         </button>
+        <button id="shareCardBtn" type="button" class="btn-ghost" title="儲存貓人分享卡（PNG，卡片底部會帶 CatMaster 來源連結）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 10.2l4 4 4-4"/><path d="M5 18.5h14"/></svg>
+          分享卡
+        </button>
         <button id="homeAdv" type="button" class="btn-ghost">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h5M14 7h6M4 12h10M18 12h2M4 17h3M11 17h9"/><circle cx="11.5" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="17" r="2"/></svg>
           進階設定
         </button>
       </div>
+      <p class="v2-share-status" id="shareCardStatus" role="status" aria-live="polite" hidden></p>
     </section>
 
     <!-- ===== 進階設定：所有細節都收在這裡 ===== -->
@@ -221,6 +235,10 @@
           </div>
           <label>花紋 <select id="pattern"><option value="tabby">虎斑</option><option value="solid">純色</option><option value="bicolor">雙色</option><option value="calico">三花</option></select></label>
           <label>衣服顏色 <input type="color" id="cOutfit" /></label>
+          <div class="v2-nudge" id="nudgeTweak" hidden>
+            <p><b>調色只是 V1 的換色。</b>V2 的 <b>My Cat Forge</b> 會直接從你家貓的照片生成專屬造型（開發中）。</p>
+            <div class="v2-nudge-act"><button type="button" class="v2-link" data-v2-open="tweak">看 V2 藍圖 →</button><button type="button" class="v2-x" data-v2-dismiss="tweak" aria-label="收起 V2 提示">✕</button></div>
+          </div>
         </div>
       </details>
 
@@ -286,6 +304,10 @@
           <label class="inline"><input type="checkbox" id="autoTalk" checked /> 說話時自動切換「說話手勢」</label>
           <p class="hint" id="motionInfo">動作：載入 VRM 後可用。</p>
           <p class="hint">動作切換約 0.3 秒平滑過渡；貓耳、貓尾、頭髮、裙擺物理晃動、表情與對嘴照常運作。點一下貓人會揮手打招呼，摸頭會撒嬌。</p>
+          <div class="v2-nudge" id="nudgeMotion" hidden>
+            <p><b>V1 的動作是通用動作庫。</b>V2 會加入你家貓特有的表情、耳朵與尾巴反應（開發中）。</p>
+            <div class="v2-nudge-act"><button type="button" class="v2-link" data-v2-open="motion">看 V2 藍圖 →</button><button type="button" class="v2-x" data-v2-dismiss="motion" aria-label="收起 V2 提示">✕</button></div>
+          </div>
           <h2>對話紀錄</h2>
           <div id="log"></div>
           <div class="row"><input id="say" placeholder="打字和貓人說話…" /><button id="send">送出</button><button id="mic" title="本機語音輸入（whisper.cpp）— 按一下說話，再按一下送出">🎤</button></div>
@@ -317,6 +339,42 @@
           <p class="hint">用來確認桌面執行環境能顯示真正的 VRM；外部 VRM 只套用身高縮放，體型與性別參數不適用。</p>
         </div>
       </details>
+    </section>
+
+    <!-- ===== V2 藍圖（V2 種子：概念預覽，只在自願打開時出現；不連網、不追蹤） ===== -->
+    <section id="v2Section" data-tab="v2" role="tabpanel" aria-label="V2 藍圖" hidden>
+      <div class="v2-hero">
+        <span class="v2-kicker">ROADMAP・概念預覽</span>
+        <h2 class="v2-h1">CatMaster V2 藍圖</h2>
+        <p class="v2-lead">V1 會一直免費、開源。V2 是我們正在打造的雲端延伸——以下是正在做的事，還不是現有功能。</p>
+      </div>
+      <ul class="v2-grid">
+        <li class="v2-card">
+          <span class="v2-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l7.2 4.1v8.6L12 20.4l-7.2-4.1V7.7z"/><path d="M4.8 7.7L12 11.8l7.2-4.1"/><path d="M12 11.8v8.6"/></svg></span>
+          <div><b>My Cat Forge</b><span class="v2-tag">想更像我家的貓</span><p>用你家貓咪的正面、側面、背面三視圖，生成專屬的 3D 貓人，可匯出 VRM。</p></div>
+        </li>
+        <li class="v2-card">
+          <span class="v2-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"/><path d="M8.6 14c.9 1.4 2 2.1 3.4 2.1s2.5-.7 3.4-2.1"/><path d="M9.2 9.6h.01M14.8 9.6h.01"/></svg></span>
+          <div><b>表情與動作工坊</b><span class="v2-tag">更生動的反應</span><p>你家貓特有的表情、嘴型、耳朵與尾巴反應，以及可帶著走的自訂動作包。</p></div>
+        </li>
+        <li class="v2-card">
+          <span class="v2-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 17.5h9.6a3.6 3.6 0 0 0 .5-7.2 5.2 5.2 0 0 0-10-1.1 4.2 4.2 0 0 0-.1 8.3z"/><path d="M12 15.2v-4.4M10.2 12.6L12 10.8l1.8 1.8"/></svg></span>
+          <div><b>貓腦記憶＋同步</b><span class="v2-tag">多台裝置都記得</span><p>跨裝置記得你和每隻貓的故事，收藏櫃與記憶雲端備份。</p></div>
+        </li>
+      </ul>
+      <div class="v2-seeds">
+        <h3>V1.21 的 V2 種子在哪裡</h3>
+        <ul>
+          <li>主選單的「V2 藍圖」分頁（就是這頁）。</li>
+          <li>調 3 項外觀、換 3 個動作、再變身一隻，或聊到「更像我的貓」時，才出現一次可收合的提示。</li>
+          <li>儲存貓人分享卡時，卡片底部固定帶 CatMaster 連結與「V2 My Cat Forge 開發中」。</li>
+        </ul>
+      </div>
+      <div class="v2-cta">
+        <button type="button" class="btn-primary btn-block" id="v2Discussion">加入 V2 等候名單（GitHub 討論串）</button>
+        <p class="v2-fine">等候名單＝在討論串留言「+1」；不用留 email，V1 不會回傳任何使用資料。V2 開放時會在同一串公告。</p>
+      </div>
+      <p class="v2-fine">V2 目前沒有收費、沒有封測名額，功能、時程與定價仍可能調整。</p>
     </section>
   </div>
 </aside>

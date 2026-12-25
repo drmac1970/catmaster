@@ -6,7 +6,7 @@
 
 上傳一張貓照，選牠是女生還是男生——毛色、瞳色、體型、穿搭自動上身。
 
-<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.20.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
+<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.21.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 </div>
 
@@ -35,12 +35,12 @@
 </p>
 
 <p align="center">
-  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.20.0-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
+  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.21.0-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
   <sub><a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 兩平台都自帶執行環境，不需要安裝 Node.js</sub>
 </p>
 
 > [!TIP]
-> **第一次開啟被系統擋住是正常的**（v1.20.0 尚未做程式碼簽章與 Apple 公證）：
+> **第一次開啟被系統擋住是正常的**（v1.21.0 尚未做程式碼簽章與 Apple 公證）：
 > - **macOS**：把 CatMaster 拖進「應用程式」後，在「應用程式」裡 **按住 Control 點擊（或按右鍵）→「開啟」→ 再按「開啟」**。若已直接雙擊而看到「Apple 無法驗證…」，請到 **「系統設定 → 隱私權與安全性」** 最下方按 **「仍要開啟」**。
 > - **Windows**：看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。
 >
@@ -49,8 +49,8 @@
 ## 三步上桌
 
 1. **下載並安裝**（選你的系統；兩者都自帶執行環境，**不需要安裝 Node.js**）
-   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.20.0-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 從「應用程式」開啟（第一次請見上方提示）。
-   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.20.0.exe`（安裝版），或 `CatMaster-Portable-1.20.0.exe`（免安裝，雙擊即用）。
+   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.21.0-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 從「應用程式」開啟（第一次請見上方提示）。
+   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.21.0.exe`（安裝版），或 `CatMaster-Portable-1.21.0.exe`（免安裝，雙擊即用）。
 2. **上傳貓咪照片 → 選牠是女生還是男生**：輕敲貓人頭頂 **3 下** 打開主選單（前兩下會提示「再敲 N 下」；第一次也可以點畫面下方的提示膠囊，之後提示會自動收起）。按 **「上傳貓咪照片」**，CatMaster 會在本機讀取花色、瞳色、體型與氣質，自動決定名字、髮型與服裝，貓人立刻上桌。
 3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天（輸入列按 **✕** 或 **Esc** 可收合，平時不會擋在畫面上）。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。macOS 另外內建 Apple Silicon 專用的「啟動本機免費 AI」與台灣口音語音選項，見下方 [兩平台功能範圍](#features)。
 
@@ -83,6 +83,8 @@
 | 多貓收藏櫃、敲頭 3 下選單、拖曳搬家、尺寸 50%–160% | ✅ 內建 | ✅ 內建 |
 | 服裝、髮型、體型、年齡、花色微調 | ✅ 內建 | ✅ 內建 |
 | 動作、表情、對嘴、系統列常駐、單一實例 | ✅ 內建 | ✅ 內建 |
+| 貓人分享卡（1080×1350 PNG，底部帶來源連結與 V2 提示） | ✅ 內建（主選單「分享卡」；不連網） | ✅ 內建（同左） |
+| 「V2 藍圖」分頁（V2 概念預覽） | ✅ 內建（純靜態說明；等候名單另開 GitHub 討論串） | ✅ 內建（同左） |
 | AI 對話（文字） | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key |
 | 語音朗讀（系統內建語音） | ✅ macOS 內建 `say`；中文語音依系統清單，偏好台灣腔 | ✅ Windows 內建語音（System.Speech）；中文語音依系統語言包而定 |
 | BlueMagpie-TTS 台灣口音 | ✅ 選用元件（另跑安裝腳本，約 8 GB，見下方開發者章節） | ➖ macOS 選用元件；Windows 使用系統內建語音 |
@@ -90,16 +92,38 @@
 | 完整「照片 → 生成全新 3D 模型」8 階段管線（進階設定 → 照片生成進階選項） | ➖ 未內建；需自行準備本機生成環境與模型，不隨安裝檔散布 | ➖ 未內建（同左） |
 | whisper.cpp 語音輸入 | ➖ 未內建；文字聊天仍可正常使用（進階使用者可自行安裝並設定環境變數） | ➖ 未內建（同左） |
 
+<a id="roadmap-v2"></a>
+## Roadmap：CatMaster V2（概念預覽）
+
+**V1 會一直免費、開源**，也繼續用 Apache-2.0 釋出。V2 是我們正在打造的雲端延伸，仍在開發中——目前**沒有收費、沒有封測名額**，也還不能上傳貓照生成專屬模型。
+
+| V2 方向 | 想解決的 V1 限制 |
+|---|---|
+| **My Cat Forge** | V1 是用內建素體依花色、瞳色、體型換裝；V2 會用你家貓的正面／側面／背面三視圖生成專屬 3D 貓人，可匯出 VRM。 |
+| **表情與動作工坊** | V1 是通用動作庫；V2 會加入你家貓特有的表情、嘴型、耳朵與尾巴反應，以及可帶著走的自訂動作包。 |
+| **貓腦記憶＋同步** | V1 的收藏櫃與對話記憶只留在這台電腦；V2 會跨裝置記得你和每隻貓的故事。 |
+
+**想收到 V2 開放通知？** 到 GitHub Discussions 的等候名單串留言「+1」即可（不用留 email，V1 應用程式不會回傳任何使用資料）：
+👉 **<https://github.com/drmac1970/catmaster/discussions/1>**
+
+### V1.21 的 V2 種子（只在你想多看一點時出現）
+
+- 主選單的 **「V2 藍圖」** 分頁：上面這份藍圖的 App 內版本（純靜態，不連網、不追蹤）。
+- **情境提示**（可隨手 ✕ 收起，記住不再出現）：調 3 項以上外觀、換 3 個以上動作、按「再變身一隻」完成第 2 隻、或聊天時提到「更像我的貓／三視圖／生成專屬貓人」才會出現；乾淨的預設畫面與一般使用不會被打擾。
+- **貓人分享卡**：主選單 →「分享卡」，儲存 1080×1350 PNG；卡片底部固定帶 `github.com/drmac1970/catmaster` 與「V2 My Cat Forge 開發中」。
+
+> V2 的功能、時程與定價都還在假設階段，可能調整；任何收費都會在 V2 正式開放前另行公告，不影響 V1 的免費開源。
+
 ## 常見問題
 
 <a id="first-launch"></a>
 <details>
 <summary><b>第一次開啟被 macOS 或 Windows 擋住，該怎麼辦？</b></summary>
 
-v1.20.0 的 macOS 與 Windows 版本都尚未做程式碼簽章（macOS 未公證、Windows 未簽署 EV／OV 憑證），所以系統會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的建置機上從原始碼產生，並附上 SHA-256 供核對；請只從本儲存庫的 Releases 頁面下載。
+v1.21.0 的 macOS 與 Windows 版本都尚未做程式碼簽章（macOS 未公證、Windows 未簽署 EV／OV 憑證），所以系統會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的建置機上從原始碼產生，並附上 SHA-256 供核對；請只從本儲存庫的 Releases 頁面下載。
 
 **macOS（Gatekeeper）**
-1. 打開下載的 `CatMaster-1.20.0-macOS-arm64.dmg`，把 **CatMaster** 拖進「應用程式」資料夾，再退出磁碟映像。
+1. 打開下載的 `CatMaster-1.21.0-macOS-arm64.dmg`，把 **CatMaster** 拖進「應用程式」資料夾，再退出磁碟映像。
 2. 在「應用程式」裡對 **CatMaster** **按住 Control 點擊（或按右鍵）→「開啟」**，在對話框再按一次 **「開啟」**。
 3. 如果直接雙擊後只看到「Apple 無法驗證…」：到 **「系統設定 → 隱私權與安全性」** 往下捲，找到 CatMaster 的提示，按 **「仍要開啟」**（需要按住 Control 點擊或右鍵才能授權）。
 4. 也可以在終端機移除隔離屬性後再開：`xattr -dr com.apple.quarantine /Applications/CatMaster.app`。

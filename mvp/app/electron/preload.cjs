@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('catmaster', {
   listVoices: () => ipcRenderer.invoke('tts:listVoices'),
   onUiCommand: (cb) => { const h = (_e, c) => cb(c); ipcRenderer.on('ui:command', h); return () => ipcRenderer.removeListener('ui:command', h); },
   reportUiState: (s) => ipcRenderer.send('ui:state', s || {}),
+  // CR-0044（v1.21.0）：V2 藍圖外部連結（主行程只允許 CatMaster 專案網址）與貓人分享卡存檔
+  openExternal: (url) => ipcRenderer.invoke('catmaster:openExternal', { url }),
+  saveShareCard: (opts = {}) => ipcRenderer.invoke('catmaster:saveShareCard', { dataUrl: opts.dataUrl, suggestedName: opts.suggestedName }),
   library: {
     list: (opts = {}) => ipcRenderer.invoke('library:list', { thumbs: opts.thumbs !== false }),
     select: (id) => ipcRenderer.invoke('library:select', { id }),

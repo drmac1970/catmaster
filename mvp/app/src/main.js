@@ -1,4 +1,5 @@
-// CatMaster v1.20.0（CR-0043）：預設畫面只留貓人——名牌 #badge 只在打開選單時顯示；對話列 #chatbar 只在主動開啟對話時顯示，新增 ✕ 收合鈕與 Esc 收合，且不再跨啟動自動打開；其餘沿用 CR-0042 與既有功能
+// CatMaster v1.21.0（CR-0044）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
+//      （CR-0043）預設畫面只留貓人——名牌 #badge 只在打開選單時顯示；對話列 #chatbar 只在主動開啟對話時顯示，新增 ✕ 收合鈕與 Esc 收合，且不再跨啟動自動打開；其餘沿用 CR-0042 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
@@ -53,6 +54,7 @@ import { createKnockDetector, clampCatScale, formatCatScale, autoNickname, CAT_S
 import { SpeechPlayer } from './lipsync/speech.js';
 import { PIPELINE, STATUS_LABEL } from './pipeline.js';
 import { LlmChat, PRESETS, traitsSummary } from './llm/client.js';
+import { composeShareCard } from './sharecard.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -310,6 +312,7 @@ $('motionBtns').onclick = (e) => {
   const m = MOTIONS.find((x) => x.id === id);
   if (m?.loop) { motionBase = id; mp.base = id; mp.play(id); }
   else mp.play(id);
+  noteV2Motion(id); // CR-0044：玩到第 3 個動作才出現一次 V2 動作工坊提示
 };
 
 function motionStatus(note) {
@@ -807,6 +810,8 @@ function stepFrame(dt) {
   vrm.update(dt);
 }
 
+// CR-0044（v1.21.0）：分享卡擷取——在同一個 frame 剛 render 完時同步讀 canvas（WebGPU canvas 換頁後才讀不到）
+let shareCaptureCb = null;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   if (autoLoopPaused) return;
@@ -815,6 +820,12 @@ renderer.setAnimationLoop(() => {
   positionBubble();
   positionKnockHud();
   aaa.render();
+  if (shareCaptureCb) {
+    const cb = shareCaptureCb; shareCaptureCb = null;
+    let snap = null;
+    try { snap = canvas.toDataURL('image/png'); } catch (e) { console.warn('[share] 擷取畫面失敗：', e?.message || e); }
+    try { cb(snap); } catch (e) { console.warn('[share] 擷取回呼失敗：', e?.message || e); }
+  }
 });
 
 // ---------- 對話泡泡定位 ----------
@@ -994,6 +1005,7 @@ async function sendChat(text) {
   const t = String(text || '').trim(); if (!t) return;
   markActivity();
   log('me', t);
+  noteV2Chat(t); // CR-0044：聊到「更像我家貓／三視圖／生成專屬貓人」等意圖才出現一次 V2 提示
   // CR-0031：先以本機規則抽取長期記憶並寫入本機收藏櫃，再帶入這次回覆的 system prompt（主人稱呼／喜好／不喜歡／事件）
   await learnFromUserMessage(t);
   if (!window.catmaster?.llm) {
@@ -1230,14 +1242,14 @@ if ($('mic')) $('mic').onclick = () => toggleVoiceInput('ui');
 if ($('chatMic')) $('chatMic').onclick = () => toggleVoiceInput('ui');
 
 // ---------- 外觀微調與即時照片取色 ----------
-$('cBase').oninput = (e) => { state.colors.base = e.target.value; save(); applyManualColorTweaks(); };
-$('cSecond').oninput = (e) => { state.colors.second = e.target.value; save(); applyManualColorTweaks(); };
-$('cAccent').oninput = (e) => { state.colors.accent = e.target.value; save(); applyManualColorTweaks(); };
-$('cEye').oninput = (e) => { state.eye = e.target.value; save(); applyManualColorTweaks(); };
-$('cOutfit').oninput = (e) => { state.outfit = e.target.value; save(); applyManualColorTweaks(); };
-$('pattern').onchange = (e) => { state.pattern = e.target.value; save(); };
-$('height').oninput = (e) => { state.heightCm = +e.target.value; $('heightVal').textContent = state.heightCm + ' cm'; applyScale(true); save(); };
-$('body').oninput = (e) => { state.body = +e.target.value; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))]; applyScale(); save(); };
+$('cBase').oninput = (e) => { state.colors.base = e.target.value; save(); applyManualColorTweaks(); noteV2Tweak('base'); };
+$('cSecond').oninput = (e) => { state.colors.second = e.target.value; save(); applyManualColorTweaks(); noteV2Tweak('second'); };
+$('cAccent').oninput = (e) => { state.colors.accent = e.target.value; save(); applyManualColorTweaks(); noteV2Tweak('accent'); };
+$('cEye').oninput = (e) => { state.eye = e.target.value; save(); applyManualColorTweaks(); noteV2Tweak('eye'); };
+$('cOutfit').oninput = (e) => { state.outfit = e.target.value; save(); applyManualColorTweaks(); noteV2Tweak('outfit'); };
+$('pattern').onchange = (e) => { state.pattern = e.target.value; save(); noteV2Tweak('pattern'); };
+$('height').oninput = (e) => { state.heightCm = +e.target.value; $('heightVal').textContent = state.heightCm + ' cm'; applyScale(true); save(); noteV2Tweak('height'); };
+$('body').oninput = (e) => { state.body = +e.target.value; $('bodyVal').textContent = ['纖細', '標準', '圓潤'][Math.min(2, Math.floor(state.body * 3))]; applyScale(); save(); noteV2Tweak('body'); };
 // CR-0034：桌面貓人尺寸（50%–160%，即時縮放、記住設定；與身高比例相乘）
 function applyCatScaleUi() {
   const pct = Math.round(clampCatScale(state.catScale ?? CAT_SCALE_DEFAULT) * 100);
@@ -1534,7 +1546,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.20.0 預設畫面只留貓人：名牌只在打開選單時出現、對話列只在主動開啟對話時出現（可按 ✕ 或 Esc 收合、下次啟動不再自動打開）；其餘沿用髮絲修正、對話區精簡、貓人尺寸、單一實例、拖曳位置記憶與敲頭 3 下開選單。';
+  $('genStatus').textContent = 'v1.21.0 新增：主選單「V2 藍圖」分頁與貓人分享卡（分享卡底部帶 CatMaster 來源連結）；V2 提示只在主動想看更多時出現、可收起，不追蹤也不回傳資料。其餘沿用 v1.20 的預設只留貓人、髮絲修正與敲頭 3 下開選單。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1554,7 +1566,7 @@ if (genApi) {
 
 // ---------- CR-0034：選單抽屜（敲頭 3 下／提示膠囊呼叫）＋四步快速上桌 ----------
 let curTab = 'home';
-const TAB_ALIAS = { lib: 'home', home: 'home', gen: 'home', ai: 'adv', adv: 'adv' };
+const TAB_ALIAS = { lib: 'home', home: 'home', gen: 'home', ai: 'adv', adv: 'adv', v2: 'v2' };
 const QUICK = { images: [], gender: null, step: 'idle' };
 window.__catmasterQuick = QUICK;
 
@@ -1596,6 +1608,191 @@ function markMenuSeen() {
   if (!knockLearned) setKnockLearned(true); // 開過選單（敲頭或點提示）就算學會，收合後只留貓人
   $('menuHint')?.classList.remove('pulse');
 }
+
+// ---------- CR-0044（v1.21.0）：V2 種子——V2 藍圖頁、只在「想要更多」時出現的情境提示、貓人分享卡 ----------
+// 原則：不彈窗、不追蹤、不回傳任何資料；提示由本機 localStorage 記住，可隨手 ✕ 收起不再出現。
+const V2_DISCUSSION_URL = 'https://github.com/drmac1970/catmaster/discussions/1';
+const V2_SEED_KEY = 'catmaster-v2-seed-v1';
+const V2Seed = (() => {
+  const base = { tweak: [], motion: [], forgeHint: false, doneCount: 0, chatHit: false, dismissed: {}, opened: 0 };
+  try {
+    const raw = JSON.parse(localStorage.getItem(V2_SEED_KEY) || '{}') || {};
+    return {
+      ...base, ...raw,
+      tweak: Array.isArray(raw.tweak) ? raw.tweak : [], motion: Array.isArray(raw.motion) ? raw.motion : [],
+      dismissed: raw.dismissed && typeof raw.dismissed === 'object' ? { ...raw.dismissed } : {},
+      forgeHint: !!raw.forgeHint, chatHit: !!raw.chatHit, doneCount: Number(raw.doneCount) || 0, opened: Number(raw.opened) || 0,
+    };
+  } catch { return base; }
+})();
+function saveV2Seed() { try { localStorage.setItem(V2_SEED_KEY, JSON.stringify(V2Seed)); } catch {} }
+const v2Dismissed = (kind) => !!V2Seed.dismissed[kind];
+function syncV2Nudges() {
+  const show = (id, on) => { const el = $(id); if (el) el.hidden = !on; };
+  show('nudgeForge', V2Seed.forgeHint && !v2Dismissed('forge'));
+  show('nudgeTweak', V2Seed.tweak.length >= 3 && !v2Dismissed('tweak'));
+  show('nudgeMotion', V2Seed.motion.length >= 3 && !v2Dismissed('motion'));
+  show('nudgeChat', V2Seed.chatHit && !!state.chatOpen && !v2Dismissed('chat'));
+}
+function noteV2Tweak(id) {
+  if (!id || v2Dismissed('tweak') || V2Seed.tweak.includes(id)) return;
+  V2Seed.tweak.push(id); saveV2Seed(); syncV2Nudges();
+}
+function noteV2Motion(id) {
+  if (!id || v2Dismissed('motion') || V2Seed.motion.includes(id)) return;
+  V2Seed.motion.push(id); saveV2Seed(); syncV2Nudges();
+}
+const V2_CHAT_RE = /(更像(我家|我的)?|像我家|像我的貓|三視圖|3d\s*(模型|貓人)|\bvrm\b|\bv2\b|專屬.*(貓人|3d|模型)|生成|換(個|一個)?造型|造型包|(貓人|3d|模型).*生成)/i;
+function noteV2Chat(text) {
+  if (v2Dismissed('chat') || V2Seed.chatHit) return;
+  if (!V2_CHAT_RE.test(String(text || ''))) return;
+  V2Seed.chatHit = true; saveV2Seed(); syncV2Nudges();
+}
+async function openExternalLink(url) {
+  try {
+    if (window.catmaster?.openExternal) { const r = await window.catmaster.openExternal(url); if (r?.ok) return r; }
+  } catch {}
+  try { window.open(url, '_blank', 'noopener'); return { ok: true, fallback: true }; } catch { return { ok: false }; }
+}
+function v2Open(kind) {
+  if (kind) V2Seed.dismissed[kind] = true;
+  V2Seed.opened++;
+  saveV2Seed(); syncV2Nudges();
+  openDrawer('v2');
+}
+document.addEventListener('click', (e) => {
+  const t = e.target instanceof Element ? e.target : null; if (!t) return;
+  const openBtn = t.closest('[data-v2-open]');
+  if (openBtn) { e.preventDefault(); v2Open(openBtn.dataset.v2Open || 'panel'); return; }
+  const disBtn = t.closest('[data-v2-dismiss]');
+  if (disBtn) { e.preventDefault(); const k = disBtn.dataset.v2Dismiss; if (k) { V2Seed.dismissed[k] = true; saveV2Seed(); syncV2Nudges(); } }
+});
+if ($('v2Discussion')) $('v2Discussion').onclick = () => openExternalLink(V2_DISCUSSION_URL);
+syncV2Nudges();
+
+// ---- 貓人分享卡（v1.21.0 新功能：1080×1350 PNG；即時擷取 3D 貓人→2D 卡片合成；不連網、不上傳）----
+function setShareCardStatus(text, kind = '') {
+  const el = $('shareCardStatus'); if (!el) return;
+  el.textContent = text || '';
+  el.className = 'v2-share-status' + (kind ? ' ' + kind : '');
+  el.hidden = !text;
+}
+function shareCatInfo() {
+  const c = curCat || LIB.cats.find((x) => x.id === LIB.currentId) || null;
+  const pal = (c ? catPaletteOf(c) : curPalette) || {};
+  return { c, name: String(c?.nickname || '').trim() || '我的貓人', pal };
+}
+function stageSnapshot() {
+  // 在動畫迴圈 render 完的同一 frame 同步讀 canvas；若 rAF 被暫停（視窗遮住）900ms 後回 null 改用色票備援
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; if (shareCaptureCb === fin) shareCaptureCb = null; resolve(v); };
+    shareCaptureCb = fin;
+    setTimeout(() => fin(null), 900);
+  });
+}
+function cropSnapshotToAvatar(dataUrl, ar, r) {
+  // ar／r 必須在「擷取當下的取景」量測後傳入（擷取完會立刻還原抽屜取景，貓人在畫面上的位置就變了）
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        if (!ar || !r || r.width < 2 || r.height < 2) { resolve(null); return; }
+        const sx = img.width / r.width, sy = img.height / r.height;
+        const x0 = Math.max(0, (ar.x0 - r.left) * sx), y0 = Math.max(0, (ar.y0 - r.top) * sy);
+        const x1 = Math.min(img.width, (ar.x1 - r.left) * sx), y1 = Math.min(img.height, (ar.y1 - r.top) * sy);
+        if (x1 - x0 < 8 || y1 - y0 < 8) { resolve(null); return; }
+        const out = document.createElement('canvas');
+        out.width = Math.round(x1 - x0); out.height = Math.round(y1 - y0);
+        out.getContext('2d').drawImage(img, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+        resolve(out);
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+// 高品質擷取：抽屜打開時貓人會被縮到左側小區域（實機視窗 560×820 → 只有約 90×180 px），
+// 直接裁切放大到 1080×1350 卡片會糊。所以擷取前暫時：隱藏抽屜（share-capturing）、取消抽屜取景（移除 panel-open → 貓人置中）、
+// 提高 pixelRatio 到 ~2×，抓完同一任務內立刻還原（抽屜不重播進場動畫）。
+async function grabShareAvatar() {
+  const bodyEl = document.body;
+  const hadPanel = bodyEl.classList.contains('panel-open');
+  const baseRatio = Math.min(2, devicePixelRatio);
+  const shadowWasVisible = !!aaa.shadowGroup?.visible;
+  let ratioSet = false;
+  const restore = () => {
+    bodyEl.classList.remove('share-capturing');
+    if (hadPanel) bodyEl.classList.add('panel-open');
+    if (ratioSet) { renderer.setPixelRatio(baseRatio); ratioSet = false; }
+    if (aaa.shadowGroup) aaa.shadowGroup.visible = shadowWasVisible;
+    resize();
+    if (hadPanel) {
+      bodyEl.classList.add('share-noanim');
+      requestAnimationFrame(() => requestAnimationFrame(() => bodyEl.classList.remove('share-noanim')));
+    }
+  };
+  try {
+    bodyEl.classList.add('share-capturing', 'share-noanim');
+    if (hadPanel) bodyEl.classList.remove('panel-open');
+    if (aaa.shadowGroup) aaa.shadowGroup.visible = false; // 桌面模式的腳底冷色接觸陰影在暖色卡片上會像髒污；卡片自己畫暖色地面陰影
+    const cw = canvas.clientWidth || 560, chh = canvas.clientHeight || 820;
+    const pr = Math.min(2.25, Math.max(1, 1900 / Math.max(cw, chh)));
+    if (pr > baseRatio * 1.01) { renderer.setPixelRatio(pr); ratioSet = true; }
+    resize();
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    await new Promise((r) => requestAnimationFrame(() => r())); // 等 resize／鏡頭重排生效並完成一次 render
+    const raw = await stageSnapshot();
+    let box = null;
+    if (raw) {
+      const r = canvas.getBoundingClientRect(), ar = avatarScreenRect(); // 在還原抽屜前量測貓人螢幕範圍
+      if (ar) box = { ar, r };
+    }
+    restore();
+    if (!raw || !box) return null;
+    return await cropSnapshotToAvatar(raw, box.ar, box.r);
+  } catch (e) {
+    restore();
+    throw e;
+  }
+}
+let sharing = false;
+async function saveShareCard() {
+  if (sharing) return;
+  sharing = true;
+  const btn = $('shareCardBtn'); if (btn) btn.disabled = true;
+  setShareCardStatus('正在擷取貓人畫面並合成分享卡…');
+  try {
+    let avatar = null;
+    try {
+      avatar = await grabShareAvatar();
+    } catch (e) { console.warn('[share] 畫面擷取失敗，改用色票備援：', e?.message || e); }
+    const { c, name, pal } = shareCatInfo();
+    const pMeta = PATTERN_META[pal.patternType] || PATTERN_META.solid;
+    const eye = pal.eyeLabel && !String(c?.coat || '').includes('瞳') ? pal.eyeLabel : '';
+    const metaLine = [GENDER_ZH[c?.gender || pal.gender], pMeta?.label, eye].filter(Boolean).join('・');
+    const made = composeShareCard({ catName: name, metaLine, palette: pal, avatar });
+    const fname = 'CatMaster-' + (name.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 24) || 'share') + '-分享卡.png';
+    const api = window.catmaster?.saveShareCard;
+    if (api) {
+      const r = await api({ dataUrl: made.dataUrl, suggestedName: fname });
+      if (r?.ok) { setShareCardStatus('✔ 已儲存分享卡（' + made.width + '×' + made.height + ' PNG，' + (made.usedAvatar ? '即時貓人畫面' : '色票備援圖') + '）：' + r.path, 'ok'); return; }
+      if (r?.canceled) { setShareCardStatus(''); return; }
+      if (r?.error) console.warn('[share] 桌面存檔失敗，改用瀏覽器下載：', r.error);
+    }
+    const a = document.createElement('a');
+    a.href = made.dataUrl; a.download = fname; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setShareCardStatus('✔ 已下載分享卡（' + made.width + '×' + made.height + ' PNG，' + (made.usedAvatar ? '即時貓人畫面' : '色票備援圖') + '）：' + fname, 'ok');
+  } catch (e) {
+    setShareCardStatus('⚠ 分享卡產生失敗：' + (e?.message || e), 'err');
+  } finally {
+    sharing = false; if (btn) btn.disabled = false;
+  }
+}
+if ($('shareCardBtn')) $('shareCardBtn').onclick = () => saveShareCard();
+syncV2Nudges();
+
 window.__catmasterUi = {
   openDrawer, closeDrawer, setTab, toggleChat: (v) => setChatOpen(v), isChatOpen: () => state.chatOpen, switchGender, quickPick, quickChooseGender,
   quick: () => ({ step: QUICK.step, gender: QUICK.gender, images: QUICK.images.length }),
@@ -1604,13 +1801,15 @@ window.__catmasterUi = {
   heightScale: () => heightScale(), holderScale: () => holder.scale.x,
   beginKnock: () => { knock.reset(); window.__catmasterKnock.opened = 0; }, replayHint: () => replayMenuHint(),
   knockLearned: () => knockLearned, setKnockLearned: (v) => setKnockLearned(v),
+  shareCard: () => saveShareCard(), grabShareAvatar: () => grabShareAvatar(), v2Seed: () => V2Seed, v2Sync: syncV2Nudges, openExternalLink,
+  noteV2: { tweak: noteV2Tweak, motion: noteV2Motion, chat: noteV2Chat },
 };
 $('tabs').onclick = (e) => { const t = e.target.closest('button')?.dataset?.t; if (t) setTab(t); };
 $('tabs').onkeydown = (e) => {
   // 左右方向鍵切換分頁（WAI-ARIA tabs 慣例）
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
-  setTab(curTab === 'home' ? 'adv' : 'home');
+  setTab(curTab === 'home' ? 'adv' : curTab === 'adv' ? 'v2' : 'home');
   $('tabs').querySelector('button.on')?.focus();
 };
 $('drawerClose').onclick = () => closeDrawer();
@@ -1621,7 +1820,7 @@ $('qPick').onclick = () => quickPick();
 $('qFemale').onclick = () => quickChooseGender('female');
 $('qMale').onclick = () => quickChooseGender('male');
 $('qRepick').onclick = () => quickPick();
-$('qAgain').onclick = () => { $('qError').hidden = true; setQuickStep('idle'); };
+$('qAgain').onclick = () => { $('qError').hidden = true; V2Seed.forgeHint = true; saveV2Seed(); syncV2Nudges(); setQuickStep('idle'); }; // CR-0044：「再變身一隻」＝想要更多 → 下次完成時出現 V2 Forge 提示
 if ($('replayHint')) $('replayHint').onclick = () => replayMenuHint();
 
 function replayMenuHint({ ms = 6500, leavePanel = false } = {}) {
@@ -1685,6 +1884,9 @@ async function quickChooseGender(gender) {
     $('qDoneName').textContent = '「' + (pal.nickname || '貓人') + '」已上桌！';
     $('qDoneMeta').textContent = [GENDER_ZH[g], pal.patternLabel, pal.eyeLabel].filter(Boolean).join('・');
     setQuickStep('done');
+    V2Seed.doneCount++; // CR-0044：第 2 隻完成（＝按過「再變身一隻」）才出現一次 V2 Forge 提示
+    if (V2Seed.doneCount >= 2) V2Seed.forgeHint = true;
+    saveV2Seed(); syncV2Nudges();
   } else if (!GEN.running) {
     $('qError').textContent = '⚠ ' + (GEN.lastError || '這次變身沒有成功，請再試一次或換一張清楚看得到貓咪的照片。');
     $('qError').hidden = false;
@@ -1699,6 +1901,7 @@ function setChatOpen(v, { focus = true } = {}) {
   document.body.classList.toggle('chat-open', state.chatOpen);
   $('chatbar').hidden = !state.chatOpen;
   if (!state.chatOpen) { $('chatHist').hidden = true; setChatStatus(''); }
+  syncV2Nudges(); // CR-0044：已觸發過對話意圖提示時，打開對話才顯示、收合就藏
   if (state.chatOpen && focus) setTimeout(() => $('chatInput').focus(), 50);
 }
 
