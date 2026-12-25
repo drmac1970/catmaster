@@ -395,10 +395,11 @@ body.desktop.panel-open #chatDock { right: 374px; }
 #bubble, #badge, #knockHud { -webkit-app-region: no-drag; }
 body.desktop #menuHint { bottom: 16px; }
 
-/* ---- CR-0036：學會敲頭開選單後，預設狀態只留貓人（名牌與底部對話列收起） ---- */
-/* 名牌：開選單或對話時才出現；底部對話列（本機 AI 狀態列＋輸入列）：有對話、開選單或出現提示訊息時才出現 */
-body.knock-learned:not(.panel-open):not(.chat-open) #badge { display: none; }
-body.knock-learned:not(.panel-open):not(.chat-open) #chatDock:not(:has(> :not([hidden]))) { display: none; }
+/* ---- CR-0036／CR-0043：預設畫面只留貓人 ---- */
+/* 名牌：一律只在打開選單時出現（預設、對話中都不顯示）；底部對話列：只在主動開啟對話後由 #chatbar[hidden] 控制 */
+#badge { display: none; }
+body.panel-open #badge { display: block; }
+#chatDock:not(:has(> :not([hidden]))) { display: none; }
 /* CR-0037：學會敲頭開選單後，底部的「輕敲頭頂 3 下開選單」提示膠囊也在預設狀態收起（想再看可到進階設定 → 重看提示） */
 body.knock-learned:not(.panel-open) #menuHint { display: none; }
 /* CR-0037：啟動進度卡的錯誤狀態 */

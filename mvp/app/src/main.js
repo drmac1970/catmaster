@@ -1,4 +1,4 @@
-// CatMaster v1.19.0（CR-0042）：修正調整貓人尺寸後頭髮脫離頭部（VRM 預取改為一次性，不再重用已被改造／釋放的 gltf 實例；髮絲層只合併骨架一致且仍在場景內的髮片，骨架無效時自動重建）；其餘沿用 CR-0041 與既有功能
+// CatMaster v1.20.0（CR-0043）：預設畫面只留貓人——名牌 #badge 只在打開選單時顯示；對話列 #chatbar 只在主動開啟對話時顯示，新增 ✕ 收合鈕與 Esc 收合，且不再跨啟動自動打開；其餘沿用 CR-0042 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
@@ -129,18 +129,19 @@ const KEY = 'catmaster-mvp-state-v1';
 const state = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; } })();
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-// CR-0036：學過「敲頭頂 3 下開選單」之後，平時只留貓人，左上名牌與底部對話列（含本機 AI 狀態列）收起來；
-// 打開選單（panel-open）、叫出對話（chat-open）或出現提示訊息時才看得到。
+// CR-0036：學過「敲頭頂 3 下開選單」之後，平時只留貓人：名牌、提示膠囊與底部對話列都收起來。
+// CR-0043：名牌一律只在打開選單時出現；對話列只在主動開啟對話時出現，且絕不在下次啟動自動打開。
 const KNOCK_LEARNED_KEY = 'catmaster-knock-learned';
 const MENU_SEEN_KEY = 'catmaster-menu-seen';
 const readFlag = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 let knockLearned = readFlag(KNOCK_LEARNED_KEY);
-// 既有使用者（舊版已開過選單）直接視為已學會，並把舊版長駐的底部對話列收合一次，升級後第一眼就是乾淨的預設畫面
+// 既有使用者（舊版已開過選單）直接視為已學會，升級後第一眼就是乾淨的預設畫面
 if (!knockLearned && readFlag(MENU_SEEN_KEY)) {
   knockLearned = true;
   try { localStorage.setItem(KNOCK_LEARNED_KEY, '1'); } catch {}
-  if (state.chatOpen) { state.chatOpen = false; save(); }
 }
+// CR-0043：對話框不跨次啟動保留——上次沒關的對話列在啟動時一律收合（修掉「一開機就看到輸入框與名牌」）
+if (state.chatOpen) { state.chatOpen = false; save(); }
 function setKnockLearned(v) {
   knockLearned = !!v;
   document.body.classList.toggle('knock-learned', knockLearned);
@@ -1026,6 +1027,8 @@ $('chatCancel').onclick = cancelChat;
 $('chatInput').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('chatSend').click(); } };
 $('chatHistBtn').onclick = () => { $('chatHist').hidden = !$('chatHist').hidden; renderHistory(); };
 $('chClose').onclick = () => ($('chatHist').hidden = true);
+// CR-0043：對話列新增「收合」按鈕（✕）——不用時把輸入框收起來，畫面只剩貓人
+$('chatClose').onclick = () => setChatOpen(false);
 $('chClear').onclick = () => { chat.reset(); persistChat(); renderHistory(); };
 $('send').onclick = () => { const t = $('say').value; $('say').value = ''; sendChat(t); };
 $('say').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('send').click(); } };
@@ -1531,7 +1534,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.19.0 修正調整貓人尺寸後頭髮脫離頭部（髮絲骨架與頭部保持一致，50%–160% 皆正確跟隨）；其餘沿用對話區精簡、貓人尺寸、單一實例、拖曳位置記憶與敲頭 3 下開選單。';
+  $('genStatus').textContent = 'v1.20.0 預設畫面只留貓人：名牌只在打開選單時出現、對話列只在主動開啟對話時出現（可按 ✕ 或 Esc 收合、下次啟動不再自動打開）；其餘沿用髮絲修正、對話區精簡、貓人尺寸、單一實例、拖曳位置記憶與敲頭 3 下開選單。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1594,7 +1597,7 @@ function markMenuSeen() {
   $('menuHint')?.classList.remove('pulse');
 }
 window.__catmasterUi = {
-  openDrawer, closeDrawer, setTab, toggleChat: (v) => setChatOpen(v), switchGender, quickPick, quickChooseGender,
+  openDrawer, closeDrawer, setTab, toggleChat: (v) => setChatOpen(v), isChatOpen: () => state.chatOpen, switchGender, quickPick, quickChooseGender,
   quick: () => ({ step: QUICK.step, gender: QUICK.gender, images: QUICK.images.length }),
   isPanelOpen: () => document.body.classList.contains('panel-open'), currentTab: () => curTab, knock: () => window.__catmasterKnock,
   setCatScale: (pct) => { setCatScalePct(pct); return state.catScale; }, getCatScale: () => state.catScale,
@@ -1623,7 +1626,7 @@ if ($('replayHint')) $('replayHint').onclick = () => replayMenuHint();
 
 function replayMenuHint({ ms = 6500, leavePanel = false } = {}) {
   if (!leavePanel) closeDrawer({ focusHint: false });
-  setKnockLearned(false); // 重看引導時恢復完整預設畫面（名牌＋底部對話列），學會後再收起
+  setKnockLearned(false); // 重看引導時恢復新手狀態（名牌與對話列仍只在需要時才出現；提示膠囊會重新顯示）
   const pill = $('menuHint'); if (!pill) return;
   pill.classList.add('pulse');
   const b = $('bubble');
@@ -1633,7 +1636,10 @@ function replayMenuHint({ ms = 6500, leavePanel = false } = {}) {
   bubbleTimer = setTimeout(() => { b.hidden = true; b.className = ''; pill.classList.remove('pulse'); }, ms);
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && document.body.classList.contains('panel-open')) { e.preventDefault(); closeDrawer(); }
+  if (e.key !== 'Escape') return;
+  if (document.body.classList.contains('panel-open')) { e.preventDefault(); closeDrawer(); return; }
+  // CR-0043：Esc 也能收合對話列（先關抽屜、再關對話）
+  if (state.chatOpen) { e.preventDefault(); setChatOpen(false); }
 });
 
 function setQuickStep(step) {
@@ -1686,13 +1692,14 @@ async function quickChooseGender(gender) {
   }
 }
 
-function setChatOpen(v) {
-  state.chatOpen = !!v; save();
+function setChatOpen(v, { focus = true } = {}) {
+  v = !!v;
+  // CR-0043：只有使用者主動開啟（主選單「跟貓咪說話」／Tray／語音熱鍵）才打開對話列；收合即恢復乾淨預設畫面
+  state.chatOpen = v; save();
   document.body.classList.toggle('chat-open', state.chatOpen);
   $('chatbar').hidden = !state.chatOpen;
-  // CR-0041：對話區不再顯示常駐的 #engineBar（本機 AI 狀態與啟停改在進階設定 → AI 對話與語音）
-  if (!state.chatOpen) $('chatHist').hidden = true;
-  if (state.chatOpen) setTimeout(() => $('chatInput').focus(), 50);
+  if (!state.chatOpen) { $('chatHist').hidden = true; setChatStatus(''); }
+  if (state.chatOpen && focus) setTimeout(() => $('chatInput').focus(), 50);
 }
 
 let ignoring = false;
@@ -2183,7 +2190,7 @@ async function boot() {
   }
   bootMark('catOnStage');
   renderHistory();
-  if (state.chatOpen && !SELFTEST) setChatOpen(true);
+  // CR-0043：啟動時不再自動打開對話列（上次留下的 chatOpen 已在初始化時收合）
   // 首次啟動（或重設提示後）稍等問候語播完，再顯示一次「敲頭 3 下開選單」的引導氣泡
   if (!SELFTEST) {
     let seen = readFlag(MENU_SEEN_KEY) || knockLearned;
