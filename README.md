@@ -26,11 +26,11 @@
 
 <p align="center">
   <a href="https://github.com/drmac1970/catmaster/releases/latest">
-    <img src="assets/readme/download-macos.png" alt="下載 macOS 版（v1.21.1，Apple Silicon）" width="400">
+    <img src="assets/readme/download-macos.png" alt="下載 macOS 版（Apple Silicon）" width="400">
   </a>
   &nbsp;
   <a href="https://github.com/drmac1970/catmaster/releases/latest">
-    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（v1.21.1，Windows 10/11 64 位元）" width="400">
+    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（Windows 10/11 64 位元）" width="400">
   </a>
 </p>
 
