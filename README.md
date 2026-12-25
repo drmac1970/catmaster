@@ -2,89 +2,202 @@
 
 # CatMaster
 
-**把自家貓咪變成活在桌面上的 3D 擬人動漫貓人夥伴。**
+**把自家貓咪，變成住在桌面上的 3D 動漫貓人夥伴。**
 
-Electron · WebGPU / Three.js TSL · VRM
+上傳一張貓照，選牠是女生還是男生——毛色、瞳色、體型、穿搭自動上身。
+
+<sub>Windows 10 / 11（64 位元）· v1.19.0 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 </div>
 
+<p align="center">
+  <img src="assets/readme/demo.gif" alt="10 秒示範：上傳貓咪照片 → 選女生或男生 → 貓人出現在 Windows 桌面 → 開口聊天" width="840">
+</p>
+
+<p align="center">
+  <a href="https://github.com/drmac1970/catmaster/releases/latest">
+    <img src="assets/readme/download-windows.png" alt="下載 Windows 版（Windows 10/11 64 位元）" width="460">
+  </a>
+</p>
+
+<p align="center">
+  <sub>安裝檔約 271 MB・免安裝版約 237 MB ｜ <a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 不需要安裝 Node.js</sub>
+</p>
+
+> [!TIP]
+> **第一次開啟被 Windows 擋住？** 看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**。v1.19.0 尚未做程式碼簽章，詳見下方 [SmartScreen 說明](#smart-screen)。
+
+## 三步上桌
+
+1. **下載並執行** `CatMaster-Setup-1.19.0.exe`（安裝版），或 `CatMaster-Portable-1.19.0.exe`（免安裝，雙擊即用）。不需要安裝 Node.js。
+2. **上傳貓咪照片 → 選牠是女生還是男生**：輕敲貓人頭頂 **3 下** 打開主選單（前兩下會提示「再敲 N 下」；第一次也可以點畫面下方的提示膠囊，之後提示會自動收起）。按 **「上傳貓咪照片」**，CatMaster 會在本機讀取花色、瞳色、體型與氣質，自動決定名字、髮型與服裝，貓人立刻上桌。
+3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。
+
+> 日常操作：**輕敲頭頂 3 下**開選單、**按住貓人拖曳**搬家、**系統列圖示**可以顯示／隱藏貓咪或結束程式。
+
+## Windows 需要什麼
+
+| 項目 | 說明 |
+|---|---|
+| 系統 | Windows 10 / 11，64 位元 |
+| 顯示 | 需要可用的 WebGPU（請保持 Windows 與顯示卡驅動更新；遠端桌面或虛擬機可能無法正常顯示 3D 畫面） |
+| 下載大小 | 安裝檔約 **271 MB**、免安裝版約 **237 MB**（以 [Release 頁面](https://github.com/drmac1970/catmaster/releases/latest) 顯示為準） |
+| 第一次開啟 | 需要數秒載入 3D 貓人、動作與材質（依電腦效能而異）；**不會**在背景下載大型模型 |
+| 另外安裝（選用） | 想聊天請安裝 [Ollama](https://ollama.com/download) 並下載一個模型；不裝也能上桌、換裝、看動作與試聽語音 |
+
+## 實機畫面
+
+<p align="center">
+  <img src="assets/readme/desktop.png" alt="Windows 桌面上只留透明置頂的 3D 貓人" width="840">
+</p>
+<p align="center">
+  <sub><b>透明置頂桌面</b> — 貓人住在透明、無邊框、永遠置頂的視窗裡，其他視窗照常使用。</sub>
+</p>
+
+| 照片上桌與造型 | 進階設定 |
+|---|---|
+| <img src="assets/readme/appearance.png" alt="主選單：上傳貓咪照片、選女生或男生，貓人自動上桌" width="420"> | <img src="assets/readme/settings.png" alt="進階設定：AI 對話、語音、貓人尺寸、服裝與動作" width="420"> |
+| <sub>主選單：上傳貓照 → 選女生／男生 → 自動決定花色、瞳色、體型、髮型與服裝。</sub> | <sub>進階設定：AI 對話與語音、貓人尺寸、衣櫃、動作與對嘴都收在抽屜裡。</sub> |
+
+## Windows 版功能範圍
+
+| 功能 | Windows 安裝檔 |
+|---|---|
+| 上傳貓照 → 選女／男 → 貓人上桌 | ✅ 內建（本機快速分析毛色、瞳色與花色拓撲，套用內建素體與造型） |
+| 多貓收藏櫃、敲頭 3 下選單、拖曳搬家、尺寸 50%–160% | ✅ 內建 |
+| 服裝、髮型、體型、年齡、花色微調 | ✅ 內建 |
+| 動作、表情、對嘴、系統列常駐、單一實例 | ✅ 內建 |
+| AI 對話（文字） | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key |
+| 語音朗讀 | ✅ 使用 Windows 內建語音（System.Speech）；中文語音依系統語言包而定 |
+| 完整「照片 → 生成全新 3D 模型」8 階段管線（進階設定 → 照片生成進階選項） | ➖ 未內建；需自行準備本機生成環境與模型，不隨安裝檔散布 |
+| 「啟動本機免費 AI」（MLX） | ➖ macOS Apple Silicon 專用；Windows 請用 Ollama |
+| BlueMagpie-TTS 台灣口音 | ➖ macOS 選用元件；Windows 使用系統內建語音 |
+| whisper.cpp 語音輸入 | ➖ 未內建；文字聊天仍可正常使用（進階使用者可自行安裝並設定環境變數） |
+
+## 常見問題
+
+<a id="smart-screen"></a>
+<details>
+<summary><b>SmartScreen 說「Windows 已保護您的電腦」，該怎麼辦？</b></summary>
+
+1. 點對話框裡的 **「其他資訊」**（More info）。
+2. 再點 **「仍要執行」**（Run anyway）。
+
+v1.19.0 的安裝檔與免安裝版尚未做程式碼簽章（EV／OV 憑證預計之後補上），所以 Windows 會先提示一次；這是未簽章新發行版本的正常現象。安裝檔由本儲存庫的 GitHub Actions 在 GitHub 的 Windows 建置機上從原始碼產生，並附上 `SHA256SUMS.txt` 供核對；請只從本儲存庫的 Releases 頁面下載。
+</details>
+
+<a id="ollama"></a>
+<details>
+<summary><b>怎麼免費跟貓人聊天？（Ollama 設定）</b></summary>
+
+Windows 安裝檔不附大型語言模型；聊天需要一個 OpenAI 相容的 AI 服務。推薦免費、在本機執行的 **Ollama**：
+
+1. 到 <https://ollama.com/download> 安裝 Ollama（安裝後會在工作列常駐）。
+2. 開啟 PowerShell 或終端機，下載一個模型，例如：
+
+   ```powershell
+   ollama pull qwen2.5:7b
+   ```
+
+   中文對話建議 `qwen2.5:7b`；記憶體較小（8 GB 以下）可改用 `qwen2.5:3b` 或 `gemma3:4b`。
+3. 回到 CatMaster，打開 **「進階設定 → AI 對話與語音」**：
+   - **快速切換**：選「本機 Ollama（免費、免 key）」
+   - **baseUrl**：保持 `http://127.0.0.1:11434/v1`
+   - **model**：填你下載的模型，例如 `qwen2.5:7b`（預設欄位的 `mistral` 要改成你實際下載的模型）
+   - 按 **「儲存」** → **「測試連線」**，看到「✔ 連線成功」就可以聊天了。
+4. Ollama 不需要 API key。第一次回覆會慢一點（模型要載入記憶體），之後會快一些。
+
+> 「啟動本機免費 AI」按鈕是 macOS Apple Silicon 的 MLX 引擎，**Windows 版不適用**，按了會顯示找不到 Python 環境；Windows 請用 Ollama（或下方 API key）。Ollama 尚未設定好時，聊天會顯示連不上 AI，但上傳貓照、換裝、動作與語音試聽仍可正常使用。
+</details>
+
+<a id="api-key"></a>
+<details>
+<summary><b>可以用自己的 API key 嗎？</b></summary>
+
+可以。在 **「進階設定 → AI 對話與語音」** 的「快速切換」選 OpenAI／xAI Grok／OpenRouter，或「自訂 OpenAI-compatible 端點」，填入 baseUrl、model 與 API key，按「儲存」→「測試連線」。
+
+API key 只留存在這台電腦的使用者設定中（作業系統支援時會加密），不會寫進專案、不會出現在原始碼，也不會送到 CatMaster 的伺服器（CatMaster 沒有營運伺服器）。使用雲端模型時，對話內容會傳給你選擇的服務商，費用與隱私依該服務商條款計算。
+</details>
+
+<details>
+<summary><b>貓人講話沒聲音、腔調怪怪的？</b></summary>
+
+Windows 版的語音朗讀使用 **Windows 內建語音（System.Speech）**，不需要 API key、可離線運作。若系統沒有安裝繁體中文語音，會退回使用預設語音朗讀中文，聽起來可能不自然。可到 **Windows 設定 → 時間與語言 → 語言與地區**，確認已安裝「中文（繁體）」及其中文語音；也可以先用「靜音（只顯示文字泡泡）」模式。
+
+BlueMagpie-TTS（台灣口音）與 Kokoro 是選用語音引擎，設定腳本以 macOS 為主，Windows 安裝檔使用系統語音備援。
+</details>
+
+<a id="privacy"></a>
+<details>
+<summary><b>我的貓咪照片、對話和 API key 會被上傳嗎？</b></summary>
+
+- **貓咪照片**：只在你自己的電腦上解碼、分析毛色與特徵，不會上傳到 CatMaster 或第三方。
+- **角色設定、收藏櫃、對話記憶**：保存在本機的使用者資料夾，不會同步到雲端。
+- **API key**：只保存在本機設定中；使用本機 Ollama 時完全不需要金鑰。
+- **語音**：Windows 版用系統內建語音朗讀；照片與文字不會因為語音功能而外傳。
+- **例外**：只有你主動設定的**雲端 LLM**（OpenAI、xAI、OpenRouter 或自訂端點）會收到你送出的對話文字；改用 Ollama 即可完全在本機對話。
+- **解除安裝**：從「設定 → 應用程式」移除 CatMaster，或直接刪除免安裝版 `.exe`。既有的貓咪設定與收藏櫃會留在使用者資料夾，不會被安裝程式自動刪除。
+</details>
+
 ---
 
-## 這是什麼
+## 給開發者
 
-CatMaster 是一款桌面寵物應用：貓人住在透明、置頂的桌面視窗裡，可以換裝、做動作、用語音或文字和你對話。
+### 從原始碼執行
 
-上傳 1–5 張貓咪照片，CatMaster 會分析毛色花紋、瞳色、體型與氣質，產生具有辨識度的貓人角色，並把毛色拓撲同步投影到髮絲、貓耳與貓尾。
-
-日常使用只有兩步：**上傳一張貓照 → 選牠是女生還是男生**，其餘全自動。畫面不再有常駐工具列；想打開選單，**輕敲貓人頭頂 3 下**（前兩下會顯示「再敲 N 下」的提示；第一次也可以點畫面下方的提示膠囊）。學會之後，提示膠囊也一併收起，畫面只留貓人。所有細節都收在「進階設定」裡。
-
-也可以**用滑鼠按住貓人直接拖曳**，放開就把牠搬到螢幕上的新位置，位置會自動記住；敲頭 3 下開選單照常使用。
-
-## 功能亮點
-
-- **極簡主選單**：上傳貓照 → 選女生／男生，花色、瞳色、體型、年齡、髮型、服裝自動決定，並自動取一個好叫的名字（撞名自動加序號）。
-- **敲頭呼叫選單**：浮動工具列移除；2.4 秒內連敲頭頂 3 下（或點提示膠囊、系統列 Tray）才浮現選單抽屜，Esc／✕ 收合。學會之後，平時只留貓人──左上名牌、底部對話列（輸入列）與底部提示膠囊都會自動收起，打開選單、叫出對話或錄音時才出現。進階設定可重看提示。
-- **快速啟動＋首次啟動進度**：`npm run desktop` 會先比對原始碼與建置時間，沒改就跳過 `vite build` 直接開 Electron；第一次啟動或更新後需要重建時，Electron 視窗會先顯示「第一次啟動：正在建立模型…」進度條，重建完成才載入 App。App 內建啟動進度卡（第一次啟動會標明「正在建立 3D 模型」），依真實階段更新百分比，完成後淡出。渲染器同時並行預載 VRM／動作／衣櫃與收藏櫃清單、PBR 貼圖與渲染管線並行，冷啟動不再重複烘焙第二次外觀貼圖。
-- **貓人尺寸可調**：進階設定的「貓人尺寸」可把桌面上的貓人真正即時縮放到 50%–160%（另有 70%／100%／130% 一鍵預設；抽屜打開時在左側預覽區完整顯示、不切邊），設定自動記住；標準 100% 約佔視窗一半高，160% 為滿版。縮放或更換髮型／服裝／體型後，真髮絲與髮片骨架保持一致、跟著頭部一起縮放不脫離。
-- **勻稱福態體態**：「圓潤肥胖／臃腫大胖」不再把臉、頭髮、裙襬一起吹成氣球──軀幹與裙襬溫和圓潤，手臂、大腿、小腿同步長肉，臉頰只微幅圓潤、外圈髮束不跟著膨脹，雙手自然外展落在身側；西裝褲、連帽衫長褲與貴族長褲在胯下／大腿內側也不露皮膚破口。
-- **進階設定分組**：照片生成進階選項（1–5 張多照投票、指定髮型／服裝／體型／年齡）、花色手動微調、衣櫃與造型、AI 對話與語音、動作與對嘴、視窗與互動、開發與診斷。本機免費 AI 引擎的狀態與啟停統一收在「進階設定 → AI 對話與語音」，對話區不再常駐狀態列（只在送出失敗時顯示即時錯誤與「啟動本機免費 AI」／「打開 AI 設定」按鈕）。
-- **桌面貓人**：透明無邊框置頂視窗、點擊穿透、系統列常駐；同一時間只會有一隻貓（重複啟動會把既有貓人叫回前景並提示，不會疊出多隻），選單右上角「結束」按一次就真正關閉。
-- **3A 渲染管線**：WebGPU + Three.js TSL，MSAA、Bloom、景深、ACES 色調映射與電影級調色；PBR 皮膚／髮絲／布料貼圖、2K HDRI 環境光。
-- **真髮絲幾何**：由 VRM 髮片解析生成數千根截面微管髮絲，帶各向異性高光與 SpringBone 物理甩動；髮絲層只合併同一組骨架且仍在場景內的髮片，換造型或調整貓人尺寸後自動重建，不殘留舊骨架。
-- **貓咪特徵捕捉**：前景分離 → 花色校正 → 24×24 Coat Identity Map → 髮絲／貓耳／貓尾同步投影，並提供 0–100 的客觀辨識度分數。
-- **中性與多元造型**：男、女、中性三種選項；多套髮型、服裝與主題。
-- **語音與對話**：預設以 **BlueMagpie-TTS**（台灣口音、中英夾雜）朗讀，「自動」會依貓咪性別切換（母貓→女聲小貝、公貓→男聲雲健），也可自行指定聲線、做成自訂聲線，或改用 Kokoro／系統語音；另有本機語音輸入（whisper.cpp）、全域熱鍵、語音打斷（barge-in）、脣形同步、本機或自選 LLM 連線。
-- **拖曳搬到新位置**：用滑鼠按住 3D 貓人拖曳、放開，整個透明視窗就移到螢幕上的新位置並記住座標（下次啟動回到原位）；拖曳中不會誤觸敲頭，敲頭 3 下開選單不變。
-- **每貓長期記憶**：記住名字、喜好、事件與相處點滴，可手動新增、刪除或讓 LLM 整理。
-
-> 實際可用程度依平台與本機環境而異；本儲存庫為桌面版本原始碼，尚未提供已簽署的安裝包。
-
-## 快速開始
-
-需求：macOS（Apple Silicon 建議）、Node.js 20+、npm。
+需求：Node.js **22.12+**、npm，以及可執行 Electron 的桌面環境（本專案於 macOS Apple Silicon 開發）。
 
 ```bash
 cd mvp/app
-npm install
-npm run desktop        # 啟動桌面應用（首次或原始碼有改才建置，之後直接開）
-npm run desktop:rebuild # 一律重建前端再啟動 Electron
-```
-
-開發模式（需先建置過一次）：
-
-```bash
-npm run build
-npm run desktop:dev
+npm ci
+npm run desktop            # 需要時先 Vite 建置，再啟動 Electron
+npm run desktop:rebuild    # 強制重建前端後啟動
 ```
 
 其他指令：
 
 ```bash
-npm run dev            # 僅啟動 Vite 前端開發伺服器
-npm run preview        # 預覽建置結果
+npm run build          # 只建置前端到 mvp/app/dist
+npm run desktop:dev    # 直接以 Electron 開啟（需先 build）
+npm run desktop:build  # build 後開啟 Electron
+npm run pack           # 打包目前平台的未封裝目錄到 mvp/app/release
+npm run dist:win       # 在 Windows 上產生 NSIS 安裝檔 + 免安裝版（輸出到 mvp/app/release）
 ```
 
-### 選用元件
+### 打包與發行 Windows 版
 
-- **語音輸入（STT）**：需另行安裝 `whisper-cli` 與模型 `ggml-large-v3-turbo-q5_0.bin`（不隨儲存庫散布）。未安裝時文字對話仍可正常使用。
+- 設定在 [`mvp/app/package.json`](mvp/app/package.json) 的 `build` 欄位（electron-builder）：產物為 `CatMaster-Setup-<version>.exe`（NSIS 安裝版）與 `CatMaster-Portable-<version>.exe`（免安裝單檔），僅封裝 `dist/`、`electron/`、`package.json` 與正式相依套件；原始碼、備份檔與本機檔案不會進入安裝包。
+- 自動化流程在 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml)：
+  - 推送 `v*` 標籤時，在 `windows-latest` 上建置兩個 `.exe`、產生 `SHA256SUMS.txt`，建立／更新對應的 GitHub Release 並上傳。
+  - 手動觸發 `workflow_dispatch` 時，可填 `release_tag`（例如 `v1.19.0`）把建置結果附加到既有 Release；留空則只上傳 Actions artifact。
+- 目前未設定程式碼簽章（流程中設 `CSC_IDENTITY_AUTO_DISCOVERY=false`）；等日後取得憑證再補上簽章步驟，README 的 SmartScreen 說明即可移除。
+
+### 專案結構
+
+```
+.
+├── .github/workflows/    # GitHub Actions：Windows 安裝檔建置與 Release 上傳
+├── assets/readme/        # README 圖片、示範 GIF、Social Preview
+└── mvp/
+    ├── app/              # Electron 桌面應用
+    │   ├── build/        # 應用程式圖示與打包資源
+    │   ├── electron/     # 主程序、預載腳本、LLM / TTS / STT / 管線橋接
+    │   ├── src/          # 渲染器：WebGPU 管線、角色、毛色分析、服裝、動作、記憶
+    │   │   ├── oss/      # aaaRenderer、catPhotoAnalyzer、hairStrands、voiceInput…
+    │   │   ├── lipsync/  # 脣形同步引擎與特徵檔
+    │   │   └── motion/   # 動作播放與重定向
+    │   ├── public/assets/# HDRI、PBR 貼圖、VRM / VRMA 模型
+    │   ├── assets/motions/# 通用人形動作片段
+    │   └── tools/        # 貼圖／動作／語音校正等開發工具與選用安裝腳本
+    └── tools/            # 程序化 PBR 貼圖產生器
+```
+
+### 選用元件（不隨 Windows 安裝檔散布）
+
+- **本機免費 AI（MLX）**：macOS Apple Silicon 專用，使用 `mlx_vlm.server` 與 `Qwen3-VL-8B-Instruct-4bit`；原始碼在 `mvp/app/electron/local_llm.cjs`。Windows 請改用 Ollama。
 - **預設語音（BlueMagpie-TTS）**：執行 `bash mvp/app/tools/setup-bluemagpie.sh` 一次性安裝到 `~/CatMaster-3d/`（約 8 GB 模型，不隨儲存庫散布；需 macOS／Python 3.10–3.12）。未安裝時自動回退 Kokoro 或系統內建語音，可在語音設定按「↻ 重新整理語音清單」；自訂聲線用 `tools/bluemagpie_add_voice.py`。BlueMagpie-TTS 程式碼與權重為 Apache-2.0；官方 `checkpoints/` 內建語者向量僅限研究、本 App 不下載也不使用，預設 4 個聲線向量為自製（以 Kokoro 合成語音抽取）。
-- **LLM 對話**：在應用程式設定中選擇連線的模型或本機服務。
-
-## 專案結構
-
-```
-mvp/
-├── app/                  # Electron 桌面應用
-│   ├── electron/         # 主程序、預載腳本、效能設定、STT / TTS / LLM 橋接
-│   ├── src/              # 渲染器：WebGPU 管線、角色、毛色分析、服裝、記憶
-│   │   ├── oss/          # aaaRenderer、catPhotoAnalyzer、hairStrands、voiceInput…
-│   │   ├── lipsync/      # 脣形同步引擎與特徵檔
-│   │   └── motion/       # 動作播放與重定向
-│   ├── public/assets/    # HDRI、PBR 貼圖、VRM / VRMA 模型
-│   ├── assets/motions/   # 通用人形動作片段
-│   └── tools/            # 貼圖／動作／語音校正等開發工具
-└── tools/                # 程序化 PBR 貼圖產生器
-```
+- **語音輸入（STT）**：需另行安裝 `whisper-cli` 與模型 `ggml-large-v3-turbo-q5_0.bin`；可用環境變數 `CATMASTER_STT_BIN`、`CATMASTER_STT_MODEL` 指定路徑。未安裝時文字對話仍可正常使用。
+- **完整照片 → 3D 生成管線**：`electron/pipeline.cjs` 會呼叫外部 `run_pipeline.py` 與本機 Python 環境（預設 `~/CatMaster-3d/`），需要自備 BiRefNet、TripoSG、Blender 等大型模型與工具；不隨儲存庫或安裝檔散布。
 
 ## 素材與第三方授權
 

@@ -4,6 +4,7 @@
 # Node.js
 node_modules/
 mvp/app/dist/
+mvp/app/release/
 
 # Logs / caches
 *.log

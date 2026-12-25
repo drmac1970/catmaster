@@ -33,7 +33,9 @@ const BLUEMAGPIE_VOICES = [
   { id: 'yunjian', file: 'yunjian.pt', name: 'bluemagpie:yunjian', gender: 'male',   engine: 'bluemagpie', autoDefault: true,  label: '🐦 雲健・台灣沉穩男生（BlueMagpie-TTS 預設男聲）' },
   { id: 'yunyang', file: 'yunyang.pt', name: 'bluemagpie:yunyang', gender: 'male',   engine: 'bluemagpie', autoDefault: false, label: '🐦 雲揚・台灣陽光青年（BlueMagpie-TTS）' },
 ];
-const BM_BUNDLED_DIR = path.join(__dirname, 'voices', 'bluemagpie');
+// 封裝後（asar）__dirname 位於 app.asar 內；外部 Python worker 與聲線向量必須指向 app.asar.unpacked 的實體檔案
+function externalPath(p) { return String(p).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'); }
+const BM_BUNDLED_DIR = externalPath(path.join(__dirname, 'voices', 'bluemagpie'));
 const BM_VOICE_PREFIX = 'bluemagpie:';
 const BM_USER_PREFIX = 'bluemagpie:u:';
 
@@ -41,7 +43,7 @@ const HOME = os.homedir();
 function detectBluemagpie() {
   const py = process.env.CATMASTER_BM_PY || path.join(HOME, 'CatMaster-3d', 'bluemagpie-venv', 'bin', 'python');
   const modelDir = process.env.CATMASTER_BM_MODEL || path.join(HOME, 'CatMaster-3d', 'tts-models', 'BlueMagpie-TTS');
-  const worker = path.join(__dirname, 'tts_bluemagpie_worker.py');
+  const worker = externalPath(path.join(__dirname, 'tts_bluemagpie_worker.py'));
   const hasModel = fs.existsSync(path.join(modelDir, 'pytorch_model.bin')) && fs.existsSync(path.join(modelDir, 'audiovae.pth'));
   const ok = fs.existsSync(py) && hasModel && fs.existsSync(worker);
   return { ok, py, modelDir, worker, hasModel, hasPy: fs.existsSync(py) };
@@ -188,7 +190,7 @@ async function synthesizeBluemagpie(text, voiceObj, opts, outFile) {
 function detectKokoro() {
   const py = process.env.CATMASTER_TTS_PY || path.join(HOME, 'CatMaster-3d', 'tts-venv', 'bin', 'python');
   const modelDir = process.env.CATMASTER_TTS_MODEL || path.join(HOME, 'CatMaster-3d', 'tts-models', 'kokoro-multi-lang-v1_0');
-  const worker = path.join(__dirname, 'tts_kokoro_worker.py');
+  const worker = externalPath(path.join(__dirname, 'tts_kokoro_worker.py'));
   const ok = fs.existsSync(py) && fs.existsSync(path.join(modelDir, 'model.onnx')) && fs.existsSync(worker);
   return { ok, py, modelDir, worker };
 }

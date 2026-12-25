@@ -3,8 +3,13 @@
   "version": "1.19.0",
   "private": true,
   "license": "Apache-2.0",
+  "author": "LiteSpring Capital Co., Ltd.",
+  "homepage": "https://github.com/drmac1970/catmaster",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "type": "module",
-  "description": "CatMaster v1.19.0：修正調整貓人尺寸（或換造型）後髮絲脫離頭部的問題——VRM 預取改為一次性、不再重用已被改造／釋放的 gltf 實例；髮絲層只合併骨架一致且仍在場景內的髮片，骨架無效時自動重建",
+  "description": "CatMaster — turn your cat into a living 3D anime cat-person desktop companion.",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
@@ -13,16 +18,82 @@
     "desktop": "node tools/launch-desktop.mjs",
     "desktop:rebuild": "node tools/launch-desktop.mjs --build",
     "desktop:build": "vite build && electron .",
-    "desktop:dev": "electron ."
+    "desktop:dev": "electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win nsis portable --x64 --publish never"
   },
   "dependencies": {
-    "three": "0.188.0",
     "@pixiv/three-vrm": "3.7.0",
     "@pixiv/three-vrm-animation": "3.7.0",
+    "three": "0.188.0",
     "wlipsync": "^1.3.1"
   },
   "devDependencies": {
-    "vite": "6.4.6",
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "vite": "6.4.6"
+  },
+  "build": {
+    "appId": "com.litespring.catmaster",
+    "productName": "CatMaster",
+    "copyright": "Copyright © 2026 LiteSpring Capital Co., Ltd.",
+    "asar": true,
+    "asarUnpack": [
+      "electron/**/*.py",
+      "electron/voices/**"
+    ],
+    "compression": "normal",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.bak-*",
+      "!dist/**/.DS_Store",
+      "electron/**/*",
+      "!electron/**/*.bak-*",
+      "!electron/**/*.pyc",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "zh-TW",
+      "zh-CN",
+      "en-US"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "CatMaster",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CatMaster",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "CatMaster-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "CatMaster-Portable-${version}.${ext}"
+    }
   }
 }

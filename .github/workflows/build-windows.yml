@@ -1,0 +1,98 @@
+name: Build Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing release tag to attach the installers to (for example v1.19.0). Leave empty to only build workflow artifacts.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Windows x64 installer + portable
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mvp/app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mvp/app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows installers
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $exes = @(Get-ChildItem -Path release -Filter 'CatMaster-*.exe' | Sort-Object Name)
+          if ($exes.Count -eq 0) { throw 'No CatMaster executables were produced.' }
+          $lines = foreach ($f in $exes) {
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($f.Name)"
+          }
+          $lines | Set-Content -Path release/SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem -Path release | Select-Object Name, Length
+          Get-Content -Path release/SHA256SUMS.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatMaster-Windows-x64-${{ github.ref_name }}
+          if-no-files-found: error
+          path: |
+            mvp/app/release/CatMaster-*.exe
+            mvp/app/release/SHA256SUMS.txt
+
+      - name: Attach installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_INPUT: ${{ inputs.release_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $tag = if ($env:TAG_INPUT) { $env:TAG_INPUT.Trim() } else { $env:REF_NAME }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "Invalid release tag: $tag" }
+          $repo = "${{ github.repository }}"
+          $previousEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag --repo $repo *> $null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $previousEap
+          if (-not $releaseExists) {
+            if ($env:REF_TYPE -eq 'tag') {
+              gh release create $tag --repo $repo --verify-tag --title "CatMaster $tag" --generate-notes
+            } else {
+              throw "GitHub Release '$tag' does not exist. Create the release first or leave release_tag empty to only build artifacts."
+            }
+          }
+          $files = @(Get-ChildItem -Path release -Filter 'CatMaster-*.exe' | ForEach-Object { $_.FullName })
+          $files += (Resolve-Path -Path 'release/SHA256SUMS.txt').Path
+          gh release upload $tag $files --repo $repo --clobber
+          Write-Host "Attached installers to release $tag"
