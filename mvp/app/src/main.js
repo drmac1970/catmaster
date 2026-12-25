@@ -1,4 +1,5 @@
-// CatMaster v1.13.0（CR-0036）：學會敲頭 3 下開選單後，預設狀態收起左上名牌與底部對話列（只留貓人，開選單／對話時才出現）；Fast Launch 啟動器（原始碼沒變不重建、VRM／VRMA／衣櫃與收藏櫃清單並行預載、冷啟動不再重複烘焙第二次外觀貼圖）
+// CatMaster v1.16.0（CR-0038／CR-0039）：預設語音 BlueMagpie-TTS（台灣口音，依公／母貓自動切換男聲／女聲，可自訂聲線，Kokoro／系統語音回退）；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
+//      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
 //      （沿用 CR-0030）WebGPU＋TSL 新世代渲染管線（three 0.188／three-vrm 3.7／Electron 45）
 //      ＋ PBR 細節貼圖集（膚質／髮絲／六種布料組織：法線＋ORM）＋服裝 MeshPhysicalNodeMaterial（Sheen/Clearcoat）
 //      ＋ TSL 次表面暖光／髮絲各向異性高光／顯示空間調色；維持 VRoid CC0 分件素體、AIRI、wLipSync、Kokoro AI 語音與貓尾貓耳
@@ -650,6 +651,7 @@ function finishKnock() {
 
 canvas.addEventListener('click', (e) => {
   if (!avatar?.vrm) return;
+  if (performance.now() - dragClickGuardAt < 350) return; // CR-0039：剛拖曳放開的那一下不算敲頭／點擊
   const r = canvas.getBoundingClientRect();
   raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
   const hits = raycaster.intersectObject(holder, true);
@@ -666,6 +668,45 @@ canvas.addEventListener('click', (e) => {
   }
   petReact(zone, y, th);
 });
+
+// CR-0039（v1.16.0）：按住 3D 貓人拖曳、放開 → 搬到螢幕新位置（拖的是整個透明視窗，座標由主行程依游標位移換算後記住）
+let catDrag = null, dragClickGuardAt = 0;
+function pointerHitsCat(e) {
+  if (!avatar?.vrm) return false;
+  const r = canvas.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  return raycaster.intersectObject(holder, true).length > 0;
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !window.catmaster?.dragWindow || !pointerHitsCat(e)) return;
+  catDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+});
+addEventListener('pointermove', (e) => {
+  if (!catDrag || e.pointerId !== catDrag.id) return;
+  if (!catDrag.moved) {
+    if (Math.hypot(e.clientX - catDrag.x, e.clientY - catDrag.y) < 5) return; // 5px 內算點擊（敲頭），不算拖曳
+    catDrag.moved = true;
+    document.body.classList.add('cat-dragging');
+    setIgnore(false);
+    window.catmaster.dragWindow.start();
+  }
+  window.catmaster.dragWindow.move();
+});
+function endCatDrag(e) {
+  if (!catDrag || (e && e.pointerId !== undefined && e.pointerId !== catDrag.id)) return;
+  const moved = catDrag.moved; catDrag = null;
+  document.body.classList.remove('cat-dragging');
+  if (moved) {
+    window.catmaster.dragWindow.end();
+    dragClickGuardAt = performance.now();
+    markActivity();
+  }
+}
+addEventListener('pointerup', endCatDrag);
+addEventListener('pointercancel', endCatDrag);
+canvas.addEventListener('lostpointercapture', endCatDrag);
+addEventListener('blur', () => endCatDrag(null));
 
 // ---------- 單幀更新迴圈（120Hz 穩定，絕不累加轉圈） ----------
 function stepFrame(dt) {
@@ -1454,7 +1495,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.13.0 預設只留貓人＋Fast Launch：學會敲頭開選單後自動收起名牌與底部對話列；啟動不重建、預載並行、冷啟動少一次重複烘焙。';
+  $('genStatus').textContent = 'v1.16.0 預設語音 BlueMagpie-TTS（台灣口音、依性別自動選聲、可自訂）；按住 3D 貓人拖曳即可搬到螢幕新位置並記住，敲頭 3 下開選單不變。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1653,6 +1694,7 @@ function avatarScreenRect() {
 }
 if (isDesktop && window.catmaster?.setIgnoreMouse) {
   addEventListener('pointermove', (e) => {
+    if (catDrag) { setIgnore(false); return; } // CR-0039：拖曳貓人途中不可切回點擊穿透，否則會掉事件
     if (!state.clickThrough) { setIgnore(false); return; }
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (el && el !== canvas && el !== document.body && el !== $('stage')) { setIgnore(false); return; }
@@ -1981,11 +2023,21 @@ async function initVoice() {
   if (window.catmaster?.listVoices) {
     const r = await window.catmaster.listVoices().catch(() => null);
     VOICE.voices = r?.voices || [];
+    VOICE.rec = r || {};
+    // CR-0038（v1.15.0）：BlueMagpie-TTS 為預設語音（台灣口音、中英夾雜）；Kokoro 與系統語音列為備援
+    const bmVoices = VOICE.voices.filter((v) => v.engine === 'bluemagpie');
     const aiVoices = VOICE.voices.filter((v) => v.engine === 'kokoro');
-    const sysVoices = VOICE.voices.filter((v) => v.engine !== 'kokoro');
-    let html = '<option value="auto">' + (r?.kokoroReady ? '✨ 自動（AI 自然語音：依貓咪性別自動選女／男聲）' : '自動（中文 Meijia／英文 Samantha）') + '</option>';
+    const sysVoices = VOICE.voices.filter((v) => v.engine === 'system');
+    const autoLabel = r?.blueMagpieReady
+      ? '✨ 自動（BlueMagpie-TTS：依貓咪性別自動切換女聲／男聲）'
+      : (r?.kokoroReady ? '✨ 自動（Kokoro AI 語音：依貓咪性別自動選女／男聲）' : '自動（中文 Meijia／英文 Samantha）');
+    let html = '<option value="auto">' + autoLabel + '</option>';
+    if (bmVoices.length) {
+      html += '<optgroup label="🐦 BlueMagpie-TTS・台灣口音 AI 語音（預設・Apache-2.0）">' +
+        bmVoices.map((v) => '<option value="' + esc(v.name) + '">' + esc(v.label) + '</option>').join('') + '</optgroup>';
+    }
     if (aiVoices.length) {
-      html += '<optgroup label="✨ 本機自然 AI 語音（Kokoro-82M・Apache-2.0）">' +
+      html += '<optgroup label="✨ Kokoro-82M AI 語音（備援・Apache-2.0）">' +
         aiVoices.map((v) => '<option value="' + esc(v.name) + '">' + esc(v.label) + '</option>').join('') + '</optgroup>';
     }
     if (sysVoices.length) {
@@ -1993,11 +2045,20 @@ async function initVoice() {
         sysVoices.map((v) => '<option value="' + esc(v.name) + '">' + esc(v.label) + '</option>').join('') + '</optgroup>';
     }
     $('voiceSel').innerHTML = html;
-    if (r?.kokoroReady) {
+    const bmDef = r?.blueMagpieDefault || { female: 'bluemagpie:xiaobei', male: 'bluemagpie:yunjian' };
+    const shortName = (n) => String((bmVoices.find((v) => v.name === n) || {}).label || n).replace(/^🐦\s*/, '').replace(/（.*$/, '');
+    if (r?.blueMagpieReady) {
+      const customCount = bmVoices.filter((v) => v.custom).length;
+      $('voiceInfo').textContent = '✨ 預設語音：BlueMagpie-TTS（Apache-2.0，台灣口音、中英夾雜）已就緒 — 選「自動」時：♀ 母貓→' + shortName(bmDef.female) + '、♂ 公貓→' + shortName(bmDef.male) + '；也可在上面指定任一聲線自訂。全程本機免費不上網。' +
+        (customCount ? '已載入 ' + customCount + ' 組自訂聲線。' : '');
+    } else if (r?.blueMagpieDefault) {
+      $('voiceInfo').textContent = 'BlueMagpie-TTS 預設語音尚未安裝（模型約 8 GB、需 macOS／Python 3.10–3.12）；請在終端機執行 mvp/app/tools/setup-bluemagpie.sh，完成後重開即為預設語音。' +
+        (r?.kokoroReady ? '目前先用 Kokoro-82M AI 語音頂著。' : '目前先用系統內建語音頂著。');
+    } else if (r?.kokoroReady) {
       $('voiceInfo').textContent = '✨ 本機自然 AI 語音（Kokoro-82M，Apache-2.0）已就緒：' + aiVoices.length + ' 組 AI 聲線（4 中文女聲＋4 中文男聲＋英文）＋ ' + sysVoices.length + ' 組系統語音回退，全程本機免費不上網。';
     } else {
       const zh = sysVoices.filter((v) => /^zh_/.test(v.lang)).length;
-      $('voiceInfo').textContent = '目前使用系統內建語音（' + sysVoices.length + ' 組，中文 ' + zh + ' 組）；安裝 Kokoro-82M 後將自動升級自然 AI 語音。';
+      $('voiceInfo').textContent = '目前使用系統內建語音（' + sysVoices.length + ' 組，中文 ' + zh + ' 組）；安裝 BlueMagpie-TTS 或 Kokoro-82M 後將自動升級自然 AI 語音。';
     }
   } else $('voiceInfo').textContent = '語音清單只在桌面版可用。';
   $('voiceSel').value = VOICE.voices.some((v) => v.name === voicePrefs.name) ? voicePrefs.name : 'auto';
@@ -2007,6 +2068,13 @@ $('voiceRate').oninput = () => { voicePrefs.rate = +$('voiceRate').value; render
 $('voiceRate').onchange = () => savePrefs({ voice: { rate: voicePrefs.rate } });
 $('voiceMute').onchange = () => { voicePrefs.muted = $('voiceMute').checked; $('tts').checked = !voicePrefs.muted; savePrefs({ voice: { muted: voicePrefs.muted } }); };
 $('voiceTest').onclick = () => speak('喵～你好！我是' + (curCat?.nickname || '你的桌面貓人') + '，語音與 wLipSync 對嘴都正常喔！');
+// CR-0038：重新掃描語音清單（新安裝 BlueMagpie／Kokoro、放入自訂聲線後不必重開 App）
+$('voiceRefresh').onclick = async () => {
+  const b = $('voiceRefresh'); b.disabled = true; b.textContent = '掃描中…';
+  try { await initVoice(); } finally { b.disabled = false; b.textContent = '↻ 重新整理語音清單'; }
+  const info = $('voiceInfo');
+  info.textContent = '↻ 已重新整理語音清單（' + new Date().toLocaleTimeString('zh-TW', { hour12: false }) + '）。' + (info.textContent || '');
+};
 $('idleOn').onchange = () => { IDLE.enabled = $('idleOn').checked; savePrefs({ idle: { enabled: IDLE.enabled } }); };
 
 // 閒置自主互動

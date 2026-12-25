@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
-<title>CatMaster v1.14.0</title>
+<title>CatMaster v1.16.0</title>
 <style>
 /* CR-0037：啟動進度卡——在主程式載入前就先出現（靜態 HTML），之後由 src/main.js 更新真實進度並在完成後淡出 */
 #bootSplash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; animation: cmBootIn .28s ease .35s both; }
@@ -33,7 +33,7 @@
     <div class="bs-meta"><span id="bootStage">啟動中…</span><span class="bs-pct" id="bootPct">0%</span></div>
   </div>
 </div>
-<div id="banner">CatMaster v1.14.0：學會敲頭開選單後連底部提示膠囊也收起（只留貓人）；首次啟動顯示「正在建立 3D 模型」進度條，建立階段在 Electron 視窗內即時顯示進度，不再讓人以為程式卡住。</div>
+<div id="banner">CatMaster v1.16.0：預設語音改為 BlueMagpie-TTS 台灣口音（母貓自動女聲、公貓自動男聲，可自訂聲線；Kokoro／系統語音備援）；用滑鼠按住 3D 貓人拖曳、放開，就能把牠搬到螢幕上的新位置並記住。敲頭 3 下開選單不變。</div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="bubble" hidden></div>
@@ -59,7 +59,7 @@
   <header class="pn-head">
     <div class="pn-brand">
       <span class="pn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></span>
-      <b>CatMaster</b><span class="pn-ver">v1.14</span>
+      <b>CatMaster</b><span class="pn-ver">v1.16</span>
     </div>
     <div class="pn-head-btns">
       <button id="quitBtn" type="button" title="結束 CatMaster" aria-label="結束 CatMaster" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v8"/><path d="M7.6 7.3a7 7 0 1 0 8.8 0"/></svg></button>
@@ -259,11 +259,12 @@
             <div class="row"><button id="aiSave" class="primary">儲存</button><button id="aiTest">測試連線</button><button id="aiReset">清除對話記憶</button></div>
             <p class="hint" id="aiStatus"></p>
             <h2>🔊 語音與互動</h2>
-            <label>語音聲音 <select id="voiceSel" class="wide"><option value="auto">自動（✨ AI 自然語音：依性別自動選女／男聲）</option></select></label>
+            <label>語音聲音 <select id="voiceSel" class="wide"><option value="auto">✨ 自動（BlueMagpie-TTS：依貓咪性別自動切換女聲／男聲）</option></select></label>
             <label>語速 <input type="range" id="voiceRate" min="140" max="240" step="5" /> <span id="voiceRateVal"></span></label>
-            <div class="row"><label class="inline"><input type="checkbox" id="voiceMute" /> 靜音（只顯示文字泡泡）</label><button id="voiceTest">試聽</button></div>
+            <div class="row"><label class="inline"><input type="checkbox" id="voiceMute" /> 靜音（只顯示文字泡泡）</label><button id="voiceTest">試聽</button><button id="voiceRefresh" type="button" title="重新掃描 BlueMagpie 預設／自訂聲線與系統語音">↻ 重新整理語音清單</button></div>
             <label class="inline"><input type="checkbox" id="idleOn" checked /> 閒置主動互動（45–90 秒沒操作時，偶爾點頭、揮手或冒一句不出聲的內心話）</label>
             <p class="hint" id="voiceInfo"></p>
+            <p class="hint">自訂聲線：用 <code>tools/bluemagpie_add_voice.py</code> 把自己有權使用的參考錄音（≥3 秒、乾淨單人）做成語者向量，存到 <code>~/CatMaster-3d/tts-voices/</code>，再按「↻ 重新整理語音清單」就會出現「🎤 自訂」選項（可選填 female／male 讓「自動」也列入候選）。</p>
             <h2>🎤 本機語音輸入（whisper.cpp）</h2>
             <p class="hint" id="sttInfo">讀取語音引擎狀態中…</p>
             <p class="hint">模型：ggml-large-v3-turbo-q5_0（MIT，Hugging Face ggerganov/whisper.cpp），放在 ~/CatMaster-3d/stt-models/；全程離線、音訊不離開這台電腦。按聊天列 🎤、進階頁 🎤 或全域熱鍵（⌘⇧Space／Control⇧Space）開始聆聽，停頓約 1 秒自動送出；貓咪正在說話時按一下會立刻打斷（barge-in）。</p>
@@ -289,7 +290,7 @@
           <h2>對話紀錄</h2>
           <div id="log"></div>
           <div class="row"><input id="say" placeholder="打字和貓人說話…" /><button id="send">送出</button><button id="mic" title="本機語音輸入（whisper.cpp）— 按一下說話，再按一下送出">🎤</button></div>
-          <label class="inline"><input type="checkbox" id="tts" checked /> 用系統語音朗讀（嘴型跟著語音）</label>
+          <label class="inline"><input type="checkbox" id="tts" checked /> 用語音朗讀（BlueMagpie-TTS，嘴型跟著語音）</label>
           <label>播放語音檔對嘴 <input type="file" id="voiceFile" accept="audio/*,.wav,.mp3,.m4a,.aiff" /></label>
           <p class="hint" id="lipInfo">對嘴：說話時依真實語音自動切換 aa / ih / ou / ee / oh 嘴型，停頓時閉嘴（本機分析、不上網）。</p>
         </div>
@@ -302,6 +303,7 @@
           <label>背景 <select id="bg"><option value="desktop">模擬桌面</option><option value="checker">透明（棋盤格）</option><option value="plain">純色</option></select></label>
           <div class="row"><button id="replayHint" type="button">重看「敲頭開選單」提示</button></div>
           <p class="hint">隨時可輕敲貓人頭頂 3 下重新打開這個選單；按 Esc 或右上角 ✕ 收合。</p>
+          <p class="hint">🖱 搬動貓人：用滑鼠<b>按住 3D 貓人拖曳、放開</b>，就能把牠搬到螢幕上的新位置（位置自動記住，下次啟動一樣在）。</p>
         </div>
       </details>
 

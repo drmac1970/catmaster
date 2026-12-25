@@ -1,10 +1,10 @@
 {
   "name": "catmaster-mvp",
-  "version": "1.14.0",
+  "version": "1.16.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "CatMaster v1.14.0：學會敲頭開選單後連底部提示膠囊也收起（只留貓人）；首次啟動／更新時在 Electron 視窗顯示「正在建立模型」進度條，建置完成才載入 App；App 內建啟動進度卡顯示真實載入階段",
+  "description": "CatMaster v1.16.0：預設語音改為 BlueMagpie-TTS（台灣口音、Apache-2.0；依公／母貓自動切換男聲／女聲，可自訂聲線，Kokoro／系統語音備援）；3D 貓人可用滑鼠按住拖曳搬到螢幕新位置並記住座標（保留敲頭 3 下開選單）",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",

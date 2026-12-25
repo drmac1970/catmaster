@@ -8,6 +8,12 @@ contextBridge.exposeInMainWorld('catmaster', {
   isDesktop: true, platform: process.platform,
   quit: () => ipcRenderer.send('catmaster:quit'),
   setIgnoreMouse: (ignore) => ipcRenderer.send('win:ignoreMouse', !!ignore),
+  // CR-0039：按住 3D 貓人拖曳 → 主行程搬動視窗（start 記住游標與視窗起點、move 跟隨游標、end 立即存位置）
+  dragWindow: {
+    start: () => ipcRenderer.send('win:dragStart'),
+    move: () => ipcRenderer.send('win:dragMove'),
+    end: () => ipcRenderer.send('win:dragEnd'),
+  },
   tts: (text, opts = {}) => ipcRenderer.invoke('catmaster:tts', { text, voice: opts.voice, rate: opts.rate, gender: opts.gender, ageStage: opts.ageStage }),
   listVoices: () => ipcRenderer.invoke('tts:listVoices'),
   onUiCommand: (cb) => { const h = (_e, c) => cb(c); ipcRenderer.on('ui:command', h); return () => ipcRenderer.removeListener('ui:command', h); },

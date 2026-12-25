@@ -22,13 +22,17 @@ function registerVoiceHotkey() {
   } catch (e) { voiceHotkeyOk = false; }
   if (!voiceHotkeyOk) console.warn('[voice] 全域熱鍵註冊失敗，可能已被其他程式佔用：', VOICE_HOTKEY);
 }
-let win = null, trayApi = null;
+let win = null, trayApi = null, winState = null;
 const APP_DIR = path.join(__dirname, '..');
 
 function loadAppPage(w) {
   const devUrl = process.env.VITE_DEV_URL;
   if (devUrl) w.loadURL(devUrl + '?mode=desktop');
   else w.loadFile(path.join(APP_DIR, 'dist', 'index.html'), { query: { mode: 'desktop' } });
+  // CR-0038：BlueMagpie-TTS 是預設語音；App 頁面載入後在背景預熱模型（第一句不用等 20 秒），閒置 15 分鐘自動釋放約 10 GB 記憶體
+  w.webContents.once('did-finish-load', () => setTimeout(() => {
+    try { if (profile.getPrefs().voice?.muted !== true) require('./tts.cjs').prewarmBluemagpie(); } catch {}
+  }, 2600));
 }
 
 // CR-0037（v1.14.0）：第一次啟動或更新後原始碼有變時，先在 Electron 視窗內顯示「正在建立模型…」進度，
@@ -73,7 +77,7 @@ function createWindow() {
   });
   if (prefs.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'floating');
   if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  shellUi.attachWindowState(win);
+  winState = shellUi.attachWindowState(win);
   try { trayApi = shellUi.setupTray(win, { getLlmStatus: localLlm.status, startLlm: localLlm.start, stopLlm: localLlm.stop, quit: () => app.quit() }); } catch (e) { console.warn('[tray] 無法建立系統列圖示：', e.message); }
   const needBootBuild = process.env.CATMASTER_BOOT_BUILD === '1' && !process.env.VITE_DEV_URL;
   if (needBootBuild) {
@@ -96,15 +100,21 @@ function createWindow() {
   }
 }
 
+// CR-0039（v1.16.0）：按住 3D 貓人拖曳 → 搬動整個無邊框視窗；以螢幕游標位移計算新位置（多螢幕／縮放皆正確）
+const winDrag = require('./window_drag.cjs').attachDragIpc(ipcMain, { BrowserWindow, screen, onEnd: () => { try { winState?.saveNow?.(); } catch {} } });
 // CR-0018：點擊穿透——渲染程序判斷滑鼠在「透明處」（不在角色或操作列上）時要求穿透，forward 讓滑鼠移動事件照常送回來
 ipcMain.on('win:ignoreMouse', (e, ignore) => {
+  if (ignore && winDrag.active()) return; // CR-0039：拖曳貓人途中一律不切換成穿透，避免拖到一半掉事件
   const w = BrowserWindow.fromWebContents(e.sender); if (!w || w.isDestroyed()) return;
   try { w.setIgnoreMouseEvents(!!ignore, { forward: true }); } catch {}
 });
 // CR-0019：渲染程序回報 UI 狀態（點擊穿透開關）→ 同步 Tray 勾選
 ipcMain.on('ui:state', (_e, s = {}) => { if (trayApi && typeof s.clickThrough === 'boolean') trayApi.setClickThrough(s.clickThrough); });
 // CR-0012：本機系統 TTS（真實語音對嘴用；CR-0019 加語音清單與語速）
-require('./tts.cjs').registerTts(ipcMain);
+const tts = require('./tts.cjs');
+tts.registerTts(ipcMain);
+// CR-0038：BlueMagpie-TTS 是預設語音；App 啟動後在背景預熱模型（第一句不用等 20 秒），閒置 15 分鐘自動釋放 10 GB 記憶體
+
 // CR-0015：一鍵生成 3D 貓人（本機管線 IPC：pipeline:check / pickImage / run / cancel / readResult，事件 pipeline:progress）
 require('./pipeline.cjs').registerPipeline(ipcMain);
 // CR-0018：角色檔案（profile:*）與 AI 對話（llm:*）；CR-0019：收藏櫃（library:*）、偏好（prefs:*）、llm:cancel

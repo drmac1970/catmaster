@@ -59,6 +59,9 @@ body.desktop #stage::after { display: none; }
 body.desktop #view { bottom: 0; height: 100%; }
 body.desktop #panel { position: fixed; right: 12px; top: 12px; bottom: 12px; width: 348px; z-index: 8; border-radius: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .35); border: 1px solid var(--line-strong); }
 body.desktop #dragbar { display: block; position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: 26px; -webkit-app-region: drag; }
+/* CR-0039：拖曳貓人中的游標與防選字 */
+body.cat-dragging { user-select: none; }
+body.cat-dragging #stage canvas { cursor: grabbing; }
 body.desktop #badge { top: 40px; }
 
 /* CR-0014：身體動作按鈕 */

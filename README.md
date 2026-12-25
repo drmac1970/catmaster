@@ -18,6 +18,8 @@ CatMaster 是一款桌面寵物應用：貓人住在透明、置頂的桌面視�
 
 日常使用只有兩步：**上傳一張貓照 → 選牠是女生還是男生**，其餘全自動。畫面不再有常駐工具列；想打開選單，**輕敲貓人頭頂 3 下**（前兩下會顯示「再敲 N 下」的提示；第一次也可以點畫面下方的提示膠囊）。學會之後，提示膠囊也一併收起，畫面只留貓人。所有細節都收在「進階設定」裡。
 
+也可以**用滑鼠按住貓人直接拖曳**，放開就把牠搬到螢幕上的新位置，位置會自動記住；敲頭 3 下開選單照常使用。
+
 ## 功能亮點
 
 - **極簡主選單**：上傳貓照 → 選女生／男生，花色、瞳色、體型、年齡、髮型、服裝自動決定，並自動取一個好叫的名字（撞名自動加序號）。
@@ -31,7 +33,8 @@ CatMaster 是一款桌面寵物應用：貓人住在透明、置頂的桌面視�
 - **真髮絲幾何**：由 VRM 髮片解析生成數千根截面微管髮絲，帶各向異性高光與 SpringBone 物理甩動。
 - **貓咪特徵捕捉**：前景分離 → 花色校正 → 24×24 Coat Identity Map → 髮絲／貓耳／貓尾同步投影，並提供 0–100 的客觀辨識度分數。
 - **中性與多元造型**：男、女、中性三種選項；多套髮型、服裝與主題。
-- **語音與對話**：本機語音輸入（whisper.cpp）、全域熱鍵、語音打斷（barge-in）、脣形同步、本機或自選 LLM 連線。
+- **語音與對話**：預設以 **BlueMagpie-TTS**（台灣口音、中英夾雜）朗讀，「自動」會依貓咪性別切換（母貓→女聲小貝、公貓→男聲雲健），也可自行指定聲線、做成自訂聲線，或改用 Kokoro／系統語音；另有本機語音輸入（whisper.cpp）、全域熱鍵、語音打斷（barge-in）、脣形同步、本機或自選 LLM 連線。
+- **拖曳搬到新位置**：用滑鼠按住 3D 貓人拖曳、放開，整個透明視窗就移到螢幕上的新位置並記住座標；拖曳中不會誤觸敲頭，敲頭 3 下開選單不變。
 - **每貓長期記憶**：記住名字、喜好、事件與相處點滴，可手動新增、刪除或讓 LLM 整理。
 
 > 實際可用程度依平台與本機環境而異；本儲存庫為桌面版本原始碼，尚未提供已簽署的安裝包。
@@ -64,6 +67,7 @@ npm run preview        # 預覽建置結果
 ### 選用元件
 
 - **語音輸入（STT）**：需另行安裝 `whisper-cli` 與模型 `ggml-large-v3-turbo-q5_0.bin`（不隨儲存庫散布）。未安裝時文字對話仍可正常使用。
+- **預設語音（BlueMagpie-TTS）**：執行 `bash mvp/app/tools/setup-bluemagpie.sh` 一次性安裝到 `~/CatMaster-3d/`（約 8 GB 模型，不隨儲存庫散布；需 macOS／Python 3.10–3.12）。未安裝時自動回退 Kokoro 或系統內建語音，可在語音設定按「↻ 重新整理語音清單」；自訂聲線用 `tools/bluemagpie_add_voice.py`。BlueMagpie-TTS 程式碼與權重為 Apache-2.0；官方 `checkpoints/` 內建語者向量僅限研究、本 App 不下載也不使用，預設 4 個聲線向量為自製（以 Kokoro 合成語音抽取）。
 - **LLM 對話**：在應用程式設定中選擇連線的模型或本機服務。
 
 ## 專案結構
@@ -93,6 +97,7 @@ mvp/
 | `src/lipsync/` 演算法與特徵檔 | [uLipSync](https://github.com/hecomi/uLipSync)、[wLipSync](https://github.com/mrxz/wLipSync) | MIT |
 | VRM 角色模型 | VRoid Studio 範本模型（Sendagaya Shino 等），經 CatMaster 加工 | CC0 1.0 |
 | PBR 貼圖、動作資料 | CatMaster 原創（`mvp/tools/gen_pbr_textures.mjs` 等程序生成） | Apache-2.0 |
+| 預設語音聲線向量（`electron/voices/bluemagpie/*.pt`） | CatMaster 原創（以 Kokoro-82M 合成語音抽取的語者向量） | Apache-2.0 |
 
 更完整的第三方位址、著作權與授權原文見各目錄下的 `THIRD_PARTY_NOTICES.md` 與 `LICENSE.txt`。
 
@@ -100,4 +105,4 @@ mvp/
 
 ## 致謝
 
-- [Three.js](https://threejs.org/)、[@pixiv/three-vrm](https://github.com/pixiv/three-vrm)、[wLipSync](https://github.com/mrxz/wLipSync)、[whisper.cpp](https://github.com/ggml-org/whisper.cpp)、[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)、[Poly Haven](https://polyhaven.com/)
+- [Three.js](https://threejs.org/)、[@pixiv/three-vrm](https://github.com/pixiv/three-vrm)、[wLipSync](https://github.com/mrxz/wLipSync)、[whisper.cpp](https://github.com/ggml-org/whisper.cpp)、[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)、[Poly Haven](https://polyhaven.com/)、[BlueMagpie-TTS](https://github.com/OpenFormosa/BlueMagpie-TTS)
