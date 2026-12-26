@@ -1,7 +1,9 @@
 // afterSign hook (macOS): fail the build unless the app is properly Developer ID signed.
 //
 // CR-0046（v1.21.2）:
-//  - Authority must be "Developer ID Application" (LiteSpring team K8297225LD), not ad-hoc.
+//  - Authority must be "Developer ID Application" (a real team), not ad-hoc; every nested
+//    helper / framework must carry the same TeamIdentifier as the main executable.
+//  - CR-0046（v1.21.3）removes the Team ID from all public text; CSC_TEAM_ID can pin it at build time.
 //  - Hardened runtime flag must be set.
 //  - Every nested binary must pass `codesign --verify --deep --strict`.
 //  - Entitlements must stay minimal (no disable-library-validation).
@@ -11,7 +13,8 @@
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const EXPECTED_TEAM = 'K8297225LD';
+// Optional: pin the expected team at build time via CSC_TEAM_ID (never hardcoded in the repo).
+const EXPECTED_TEAM = process.env.CSC_TEAM_ID || null;
 
 function codesignInfo(appPath) {
   const r = spawnSync('codesign', ['-dvvv', appPath], { encoding: 'utf8' });
@@ -28,11 +31,21 @@ module.exports = async function afterSign(context) {
   if (!authority) {
     throw new Error(`afterSign: app is not signed with a Developer ID Application certificate:\n${info}`);
   }
-  if (authority[1] !== EXPECTED_TEAM) {
-    throw new Error(`afterSign: unexpected Developer ID team ${authority[1]} (expected ${EXPECTED_TEAM})`);
+  const team = /^TeamIdentifier=(K[0-9A-Z]+)$/m.exec(info);
+  if (!team || team[1] !== authority[1]) {
+    throw new Error(`afterSign: TeamIdentifier missing or does not match the signing authority:\n${info}`);
   }
-  if (!/^TeamIdentifier=K[0-9A-Z]+$/m.test(info)) {
-    throw new Error(`afterSign: TeamIdentifier missing from signature:\n${info}`);
+  if (EXPECTED_TEAM && team[1] !== EXPECTED_TEAM) {
+    throw new Error(`afterSign: unexpected Developer ID team ${team[1]} (expected ${EXPECTED_TEAM})`);
+  }
+  // Every nested app bundle / framework must be signed by the same team.
+  const nestedBundles = execFileSync('find', [path.join(appPath, 'Contents'), '-type', 'd', '-name', '*.app', '-o', '-type', 'd', '-name', '*.framework'], { encoding: 'utf8' })
+    .split('\n').filter((x) => x && x !== path.join(appPath, 'Contents', 'MacOS') && !x.includes('.framework/Versions'));
+  for (const bundle of nestedBundles) {
+    const t = /^TeamIdentifier=(K[0-9A-Z]+)$/m.exec(codesignInfo(bundle));
+    if (!t || t[1] !== team[1]) {
+      throw new Error(`afterSign: nested bundle is not signed by team ${team[1]}: ${bundle}`);
+    }
   }
   if (!/flags=.*\bruntime\b/.test(info)) {
     throw new Error(`afterSign: hardened runtime flag is not set:\n${info}`);
@@ -59,5 +72,5 @@ module.exports = async function afterSign(context) {
   if (!/^\d+\.\d+\.\d+/.test(got)) {
     throw new Error(`afterSign: signed app failed launch gate: unexpected output ${JSON.stringify(got)}`);
   }
-  console.log(`  • afterSign gate ok: Developer ID (${authority[1]}), hardened runtime, launch gate Electron ${got}`);
+  console.log(`  • afterSign gate ok: Developer ID, hardened runtime, ${nestedBundles.length} nested bundles same team, launch gate Electron ${got}`);
 };

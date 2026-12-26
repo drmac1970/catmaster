@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
-<title>CatMaster v1.21.2</title>
+<title>CatMaster v1.21.3</title>
 <style>
 /* CR-0037：啟動進度卡——在主程式載入前就先出現（靜態 HTML），之後由 src/main.js 更新真實進度並在完成後淡出 */
 #bootSplash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; animation: cmBootIn .28s ease .35s both; }
@@ -33,7 +33,7 @@
     <div class="bs-meta"><span id="bootStage">啟動中…</span><span class="bs-pct" id="bootPct">0%</span></div>
   </div>
 </div>
-<div id="banner">CatMaster v1.21.2：macOS 版由 LiteSpring（K8297225LD）以 Developer ID 簽章並經 Apple 公證——下載後拖進「應用程式」即可開啟，不需調整安全設定。功能與 v1.21.1 相同：預設畫面只留貓人，新增「V2 藍圖」分頁與貓人分享卡；V2 提示只在需要時出現、可收起、不上傳任何資料。</div>
+<div id="banner">CatMaster v1.21.3：macOS 版由 LiteSpring 以 Developer ID 簽章並經 Apple 公證——下載後拖進「應用程式」即可開啟，不需調整安全設定。功能與 v1.21.1 相同：預設畫面只留貓人，新增「V2 藍圖」分頁與貓人分享卡；V2 提示只在需要時出現、可收起、不上傳任何資料。</div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="bubble" hidden></div>
@@ -62,7 +62,7 @@
   <header class="pn-head">
     <div class="pn-brand">
       <span class="pn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></span>
-      <b>CatMaster</b><span class="pn-ver">v1.21.2</span>
+      <b>CatMaster</b><span class="pn-ver">v1.21.3</span>
     </div>
     <div class="pn-head-btns">
       <button id="quitBtn" type="button" title="結束 CatMaster" aria-label="結束 CatMaster" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v8"/><path d="M7.6 7.3a7 7 0 1 0 8.8 0"/></svg></button>

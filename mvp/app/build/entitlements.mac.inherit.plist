@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- CR-0046（v1.21.2）：所有 Electron helper（Renderer／GPU／Plugin）沿用與主程式相同的最小權限。
+  <!-- CR-0046（v1.21.2 起）：所有 Electron helper（Renderer／GPU／Plugin）沿用與主程式相同的最小權限。
        同一張 Developer ID 簽章下不需要 disable-library-validation。 -->
   <key>com.apple.security.cs.allow-jit</key>
   <true/>

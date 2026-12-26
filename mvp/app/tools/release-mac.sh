@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CatMaster macOS release pipeline — CR-0046 (v1.21.2)
+# CatMaster macOS release pipeline — CR-0046
 #
 # Developer ID sign (electron-builder, hardened runtime) → notarize + staple the .app →
 # build the DMG from the stapled app → notarize + staple the DMG → verify → SHA256SUMS-macOS.txt.
@@ -16,15 +16,22 @@
 #   APPLE_API_KEY_ID   key id
 #   APPLE_API_ISSUER   issuer id
 # Optional:
-#   CSC_NAME              signing identity name without the "Developer ID Application:" prefix
-#                         (default: Hung CHIH HUNG (K8297225LD))
+#   CSC_NAME              signing identity, with or without the "Developer ID Application: " prefix
+#                         (default: first "Developer ID Application" identity in the login keychain)
 #   CATMASTER_STAGE_DIR   reuse a fixed staging directory across stage invocations
 set -euo pipefail
 
 SRC_DIR="$PWD"
 STAGE_SPEC="${1:-all}"
 VERSION="$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json','utf8')).version)")"
-CSC_NAME="${CSC_NAME:-Hung CHIH HUNG (K8297225LD)}"
+if [ -z "${CSC_NAME:-}" ]; then
+  # Pick the first Developer ID Application identity installed in the keychain.
+  CSC_NAME="$(security find-identity -v -p codesigning 2>/dev/null \
+    | sed -n 's/^[[:space:]]*[0-9]*) [0-9A-F]* "\(.*\)"$/\1/p' \
+    | grep -m1 '^Developer ID Application: ' || true)"
+fi
+: "${CSC_NAME:?no Developer ID Application signing identity found; install one in the keychain or set CSC_NAME}"
+CSC_NAME="${CSC_NAME#Developer ID Application: }"
 CSC_ID="Developer ID Application: ${CSC_NAME}"
 OWN_STAGE=0
 

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- CR-0046（v1.21.2）：正式 Developer ID 簽章（Team ID K8297225LD）＋ hardened runtime。
+  <!-- CR-0046（v1.21.2）：正式 Developer ID 簽章＋ hardened runtime。
        只保留真正需要的權限：V8 JIT（Electron）、語音輸入（麥克風）。
        v1.21.1 以前 ad-hoc 用的 com.apple.security.cs.disable-library-validation 已移除：
        主程式、helpers 與 Electron Framework 都由同一張 Developer ID 簽章，library validation 正常通過。 -->
