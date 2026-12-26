@@ -8,9 +8,19 @@ const { app, safeStorage } = require('electron');
 
 const FILE = () => path.join(app.getPath('userData'), 'catmaster-ai.json');
 const PRESET_IDS = ['mlx', 'ollama', 'lmstudio', 'openai', 'xai', 'openrouter', 'custom'];
-const DEFAULTS = { preset: 'mlx', baseUrl: 'http://127.0.0.1:8080/v1', model: 'mlx-community/Qwen3-VL-8B-Instruct-4bit', charName: '', persona: '溫柔、好奇、有點撒嬌的貓咪', useTraits: true };
+// CR-0047（v1.21.4）：貓的靈魂（soul）預設主子模式；舊版預設個性字串自動遷移，避免與靈魂語氣打架。
+const SOUL_DEFAULT = '主子模式：你是這戶人家的貓老大、主子，使用者是你的奴才（鏟屎官／僕人）。用主人、老大對小弟或奴才的口吻說話：自稱「本喵」「朕」或「老大」，稱呼對方「奴才」「鏟屎官」「人類」。可以高傲、頤指氣使、愛下命令、嫌棄奴才伺候得不夠好，但骨子裡是嘴硬心軟的寵溺；這是貓與奴才的玩笑，不可出現真實辱罵、人身攻擊、歧視、威脅或色情內容。';
+const OLD_DEFAULT_PERSONA = '溫柔、好奇、有點撒嬌的貓咪';
+const DEFAULTS = { preset: 'mlx', baseUrl: 'http://127.0.0.1:8080/v1', model: 'mlx-community/Qwen3-VL-8B-Instruct-4bit', charName: '', soul: SOUL_DEFAULT, persona: '好奇、聰明、有主見的貓咪', useTraits: true };
 
-function load() { try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(FILE(), 'utf8')) }; } catch { return { ...DEFAULTS }; } }
+function load() {
+  try {
+    const c = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(FILE(), 'utf8')) };
+    if (c.persona === OLD_DEFAULT_PERSONA) c.persona = DEFAULTS.persona;
+    if (typeof c.soul !== 'string' || !c.soul.trim()) c.soul = SOUL_DEFAULT;
+    return c;
+  } catch { return { ...DEFAULTS }; }
+}
 function save(c) { fs.mkdirSync(path.dirname(FILE()), { recursive: true }); const tmp = FILE() + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(c, null, 1), { mode: 0o600 }); fs.renameSync(tmp, FILE()); }
 function getKey(c) {
   try { if (c.apiKeyEnc && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(Buffer.from(c.apiKeyEnc, 'base64')); } catch {}
@@ -59,6 +69,7 @@ function registerLlm(ipcMain) {
     if (typeof patch.model === 'string') c.model = patch.model.trim().slice(0, 200);
     if (typeof patch.charName === 'string') c.charName = patch.charName.trim().slice(0, 20);
     if (typeof patch.persona === 'string') c.persona = patch.persona.trim().slice(0, 400);
+    if (typeof patch.soul === 'string') c.soul = patch.soul.trim().slice(0, 400) || SOUL_DEFAULT;
     if (typeof patch.useTraits === 'boolean') c.useTraits = patch.useTraits;
     if (patch.clearKey === true) { delete c.apiKey; delete c.apiKeyEnc; }
     if (typeof patch.apiKey === 'string' && patch.apiKey.trim()) {

@@ -1,4 +1,4 @@
-// CatMaster v1.21.3（CR-0046 macOS Developer ID 簽章＋Apple 公證；功能同 CR-0045／CR-0044）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
+// CatMaster v1.21.4（CR-0047 貓的靈魂：預設主子模式，可改／每隻貓可覆寫；CR-0046 macOS Developer ID 簽章＋Apple 公證；功能同 CR-0045／CR-0044）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
 //      （CR-0043）預設畫面只留貓人——名牌 #badge 只在打開選單時顯示；對話列 #chatbar 只在主動開啟對話時顯示，新增 ✕ 收合鈕與 Esc 收合，且不再跨啟動自動打開；其餘沿用 CR-0042 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
@@ -53,7 +53,7 @@ import { createVoiceInput } from './oss/voiceInput.js';
 import { createKnockDetector, clampCatScale, formatCatScale, autoNickname, CAT_SCALE_DEFAULT, CAT_SCALE_MAX } from './oss/menuUi.js';
 import { SpeechPlayer } from './lipsync/speech.js';
 import { PIPELINE, STATUS_LABEL } from './pipeline.js';
-import { LlmChat, PRESETS, traitsSummary } from './llm/client.js';
+import { LlmChat, PRESETS, SOUL_DEFAULT, SOUL_PRESETS, soulPresetOf, traitsSummary } from './llm/client.js';
 import { composeShareCard } from './sharecard.js';
 import './style.css';
 
@@ -977,6 +977,7 @@ function chatCfg() {
   const c = { ...(aiCfg || {}) };
   if (curCat?.nickname) c.charName = curCat.nickname;
   if (curCat?.persona) c.persona = curCat.persona;
+  if (curCat?.soul) c.soul = curCat.soul; // CR-0047：每隻貓可各自設定靈魂（留空沿用全局預設主子模式）
   // CR-0031：把這隻貓的長期記憶（主人稱呼／喜好／事件）帶進 system prompt
   if (MEM.facts.length) c.memory = MEM.facts.map((f) => '- ' + (MEM.kinds[f.kind] || '記憶') + '：' + f.text).join('\n').slice(0, 1300);
   return c;
@@ -1010,7 +1011,7 @@ async function sendChat(text) {
   await learnFromUserMessage(t);
   if (!window.catmaster?.llm) {
     setEmotion('happy');
-    speak('喵～我聽見你說「' + t.slice(0, 20) + '」了！在桌面版就能接上本機免費 AI 跟你長聊喔。');
+    speak('哼，奴才，本喵聽見你說「' + t.slice(0, 20) + '」了。裝上桌面版 AI，本喵才肯好好跟你聊。');
     return;
   }
   setThinking(true);
@@ -1546,7 +1547,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.21.3 的 macOS 版已由 LiteSpring 以 Developer ID 簽章並經 Apple 公證（下載後拖進「應用程式」即可開啟，不需調整安全設定）。功能與 v1.21.1 相同：主選單「V2 藍圖」分頁與貓人分享卡（分享卡底部帶 CatMaster 來源連結）；V2 提示只在主動想看更多時出現、可收起，不追蹤也不回傳資料。';
+  $('genStatus').textContent = 'v1.21.4 的 macOS 版已由 LiteSpring 以 Developer ID 簽章並經 Apple 公證（下載後拖進「應用程式」即可開啟，不需調整安全設定）。功能與 v1.21.1 相同：主選單「V2 藍圖」分頁與貓人分享卡（分享卡底部帶 CatMaster 來源連結）；V2 提示只在主動想看更多時出現、可收起，不追蹤也不回傳資料。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -1958,6 +1959,8 @@ function fillAiForm(cfg) {
   $('aiModel').value = cfg.model || '';
   $('aiName').value = cfg.charName || '';
   $('aiPersona').value = cfg.persona || '';
+  $('aiSoul').value = cfg.soul || SOUL_DEFAULT;
+  $('aiSoulPreset').value = soulPresetOf(cfg.soul || SOUL_DEFAULT);
   $('aiKey').value = '';
   $('aiKey').placeholder = cfg.hasKey ? '（已儲存金鑰，留空表示不修改）' : '本機 LLM 不需要金鑰';
   $('aiClearKey').hidden = !cfg.hasKey;
@@ -1967,11 +1970,22 @@ $('aiPreset').onchange = () => {
   const p = PRESETS[$('aiPreset').value];
   if (p) { $('aiBase').value = p.baseUrl; $('aiModel').value = p.model; $('aiHint').textContent = p.hint; }
 };
+// CR-0047：貓的靈魂預設選單（主子模式為預設；選「自訂」可直接改下面的文字）
+(function initSoulPresets() {
+  const sel = $('aiSoulPreset'); if (!sel) return;
+  sel.innerHTML = SOUL_PRESETS.map((p) => '<option value="' + p.id + '">' + esc(p.label) + '</option>').join('');
+  sel.onchange = () => {
+    const p = SOUL_PRESETS.find((x) => x.id === sel.value);
+    if (p && p.id !== 'custom') $('aiSoul').value = p.text;
+    if (p && p.id === 'custom') { $('aiSoul').focus(); $('aiSoul').select?.(); }
+  };
+  $('aiSoul').addEventListener('input', () => { $('aiSoulPreset').value = soulPresetOf($('aiSoul').value); });
+})();
 $('aiSave').onclick = async () => {
   if (!window.catmaster?.llm) return;
   const patch = {
     preset: $('aiPreset').value, baseUrl: $('aiBase').value.trim(), model: $('aiModel').value.trim(),
-    charName: $('aiName').value.trim(), persona: $('aiPersona').value.trim(),
+    charName: $('aiName').value.trim(), persona: $('aiPersona').value.trim(), soul: ($('aiSoul').value.trim() || SOUL_DEFAULT),
   };
   if ($('aiKey').value.trim()) patch.apiKey = $('aiKey').value.trim();
   const r = await window.catmaster.llm.setConfig(patch);
@@ -2045,7 +2059,7 @@ function renderLib() {
         '<button type="button" class="cc-ico cc-remove" data-act="remove" title="從收藏櫃移除" aria-label="移除 ' + esc(c.nickname || '貓咪') + '">' + ICON.trash + '</button>' +
       '</div>';
     const edit = ed
-      ? '<div class="cc-edit"><input class="cc-in-name" value="' + esc(c.nickname || '') + '" maxlength="20" placeholder="名字（最多 20 字）" aria-label="貓咪名字" /><textarea class="cc-in-persona" rows="2" maxlength="200" placeholder="個性描述（選填，AI 對話時會參考）" aria-label="貓咪個性">' + esc(c.persona || '') + '</textarea><div class="cc-edit-btns"><button type="button" data-act="cancel">取消</button><button type="button" data-act="save" class="primary">儲存</button></div></div>'
+      ? '<div class="cc-edit"><input class="cc-in-name" value="' + esc(c.nickname || '') + '" maxlength="20" placeholder="名字（最多 20 字）" aria-label="貓咪名字" /><textarea class="cc-in-persona" rows="2" maxlength="200" placeholder="個性描述（選填，AI 對話時會參考）" aria-label="貓咪個性">' + esc(c.persona || '') + '</textarea><textarea class="cc-in-soul" rows="3" maxlength="400" placeholder="貓的靈魂（語氣）：留空＝沿用 AI 設定裡的預設「主子模式」" aria-label="貓的靈魂">' + esc(c.soul || '') + '</textarea><div class="cc-edit-btns"><button type="button" data-act="cancel">取消</button><button type="button" data-act="save" class="primary">儲存</button></div></div>'
       : '';
     return '<div class="cat-card' + (on ? ' on' : '') + (ed ? ' editing' : '') + (c.exists === false ? ' missing' : '') + '" data-id="' + esc(c.id) + '">' +
       '<div class="cc-thumbs">' + (c.thumb ? '<img class="cc-thumb" src="' + c.thumb + '" alt="">' : swatch) + (c.photoThumb ? '<img class="cc-photo" src="' + c.photoThumb + '" alt="原始貓照">' : '') + '</div>' +
@@ -2119,7 +2133,7 @@ async function selectCat(id, { greet = true } = {}) {
     $('libStatus').textContent = '✔ 已切換至「' + (cat.nickname || '貓咪') + '」';
     if (greet) {
       setEmotion('happy', { motion: true });
-      speak('喵～我是' + (cat.nickname || '你的貓咪') + '，我來陪你囉！');
+      speak('本喵是' + (cat.nickname || '你的貓') + '。從今天起這台電腦歸我管，奴才，好好伺候著。');
     }
     return { ok: true, ...rec };
   } finally {
@@ -2157,14 +2171,15 @@ $('libList').onclick = async (e) => {
   if (act === 'save') {
     const nickname = card.querySelector('.cc-in-name')?.value.trim() || '';
     const persona = card.querySelector('.cc-in-persona')?.value || '';
+    const soul = card.querySelector('.cc-in-soul')?.value || '';
     if (!nickname) { $('libStatus').textContent = '名字不能空白，請輸入 1–20 個字。'; card.querySelector('.cc-in-name')?.focus(); return; }
     if (libApi) {
-      const r = await libApi.update(id, { nickname, persona });
+      const r = await libApi.update(id, { nickname, persona, soul });
       if (r?.ok) { LIB.editing = null; if (curCat?.id === id) curCat = r.cat; await libRefresh(); $('libStatus').textContent = '✔ 已更新「' + r.cat.nickname + '」'; }
       else $('libStatus').textContent = '✖ 儲存失敗：' + (r?.error || '請再試一次');
     } else {
       const c = LIB.cats.find((x) => x.id === id);
-      if (c) { c.nickname = nickname; c.persona = persona; }
+      if (c) { c.nickname = nickname; c.persona = persona; c.soul = soul; }
       LIB.editing = null; renderLib(); $('libStatus').textContent = '✔ 已更新「' + nickname + '」';
     }
     return;
@@ -2310,7 +2325,7 @@ $('voiceSel').onchange = () => savePrefs({ voice: { name: $('voiceSel').value } 
 $('voiceRate').oninput = () => { voicePrefs.rate = +$('voiceRate').value; renderVoiceRate(); };
 $('voiceRate').onchange = () => savePrefs({ voice: { rate: voicePrefs.rate } });
 $('voiceMute').onchange = () => { voicePrefs.muted = $('voiceMute').checked; $('tts').checked = !voicePrefs.muted; savePrefs({ voice: { muted: voicePrefs.muted } }); };
-$('voiceTest').onclick = () => speak('喵～你好！我是' + (curCat?.nickname || '你的桌面貓人') + '，語音與 wLipSync 對嘴都正常喔！');
+$('voiceTest').onclick = () => speak('喂，奴才，聽清楚了，本喵是' + (curCat?.nickname || '你的貓老大') + '。聲音還行吧？');
 // CR-0038：重新掃描語音清單（新安裝 BlueMagpie／Kokoro、放入自訂聲線後不必重開 App）
 $('voiceRefresh').onclick = async () => {
   const b = $('voiceRefresh'); b.disabled = true; b.textContent = '掃描中…';
@@ -2321,7 +2336,7 @@ $('voiceRefresh').onclick = async () => {
 $('idleOn').onchange = () => { IDLE.enabled = $('idleOn').checked; savePrefs({ idle: { enabled: IDLE.enabled } }); };
 
 // 閒置自主互動
-const IDLE_LINES = ['伸個懶腰～你工作辛苦了喵', '今天也要記得喝水喔～', '喵嗚…好想曬太陽', '有什麼我可以幫忙的嗎？'];
+const IDLE_LINES = ['喂，奴才，本喵伸個懶腰，還不快奉茶', '人類，記得喝水，別讓本喵操心', '哼，本喵想曬太陽了，奴才去把窗簾拉開', '好好工作，奴才，本喵的罐頭就靠你了'];
 function idleAct(forceKind) {
   const kinds = ['nod', 'wave', 'thought', 'thought'];
   const kind = forceKind || kinds[Math.floor(Math.random() * kinds.length)];

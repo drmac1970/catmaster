@@ -6,7 +6,7 @@
 
 上傳一張貓照，選牠是女生還是男生——毛色、瞳色、體型、穿搭自動上身。
 
-<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.21.3 · Apache-2.0 · Electron + VRM + WebGPU</sub>
+<sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.21.4 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 </div>
 
@@ -35,12 +35,12 @@
 </p>
 
 <p align="center">
-  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.21.3-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
+  <sub><b>macOS（Apple Silicon）</b>：<code>CatMaster-1.21.4-macOS-arm64.dmg</code> 約 280 MB ｜ <b>Windows</b>：安裝版約 271 MB、免安裝版約 238 MB</sub><br>
   <sub><a href="https://github.com/drmac1970/catmaster/releases">所有版本與 SHA-256</a> ｜ 兩平台都自帶執行環境，不需要安裝 Node.js</sub>
 </p>
 
 > [!IMPORTANT]
-> **macOS 版已由 LiteSpring 以 Developer ID 簽章並經 Apple 公證**：下載 `CatMaster-1.21.3-macOS-arm64.dmg` 後，把 **CatMaster** 拖進「應用程式」即可直接開啟，不需要到「隱私權與安全性」調設定，也不需要右鍵→開啟。
+> **macOS 版已由 LiteSpring 以 Developer ID 簽章並經 Apple 公證**：下載 `CatMaster-1.21.4-macOS-arm64.dmg` 後，把 **CatMaster** 拖進「應用程式」即可直接開啟，不需要到「隱私權與安全性」調設定，也不需要右鍵→開啟。
 
 > [!TIP]
 > **Windows**：看到「Windows 已保護您的電腦」時，點 **「其他資訊」→「仍要執行」**（Windows 版尚未做程式碼簽章）。詳見下方 [第一次開啟說明](#first-launch)。
@@ -48,8 +48,8 @@
 ## 三步上桌
 
 1. **下載並安裝**（選你的系統；兩者都自帶執行環境，**不需要安裝 Node.js**）
-   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.21.3-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 直接從「應用程式」開啟即可（已簽章並經 Apple 公證，不需調整安全設定）。
-   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.21.3.exe`（安裝版），或 `CatMaster-Portable-1.21.3.exe`（免安裝，雙擊即用）。
+   - **macOS（Apple Silicon：M1 以上）**：下載 `CatMaster-1.21.4-macOS-arm64.dmg` → 打開後把 **CatMaster** 拖進「應用程式」→ 直接從「應用程式」開啟即可（已簽章並經 Apple 公證，不需調整安全設定）。
+   - **Windows（10 / 11 64 位元）**：下載並執行 `CatMaster-Setup-1.21.4.exe`（安裝版），或 `CatMaster-Portable-1.21.4.exe`（免安裝，雙擊即用）。
 2. **上傳貓咪照片 → 選牠是女生還是男生**：輕敲貓人頭頂 **3 下** 打開主選單（前兩下會提示「再敲 N 下」；第一次也可以點畫面下方的提示膠囊，之後提示會自動收起）。按 **「上傳貓咪照片」**，CatMaster 會在本機讀取花色、瞳色、體型與氣質，自動決定名字、髮型與服裝，貓人立刻上桌。
 3. **接上 AI 大腦，開始聊天（一次設定）**：到 **「進階設定 → AI 對話與語音」**，把「快速切換」選成 **本機 Ollama（免費、免 key）**，照下方 [Ollama 設定](#ollama) 填入你下載的模型名稱，按「儲存」→「測試連線」。之後從主選單按 **「跟貓咪說話」**，就能打字或按 🎤 跟牠聊天（輸入列按 **✕** 或 **Esc** 可收合，平時不會擋在畫面上）。想用現成雲端模型，也可以改選 OpenAI／xAI／OpenRouter 並填入自己的 API key。macOS 另外內建 Apple Silicon 專用的「啟動本機免費 AI」與台灣口音語音選項，見下方 [兩平台功能範圍](#features)。
 
@@ -85,6 +85,7 @@
 | 貓人分享卡（1080×1350 PNG，底部帶來源連結與 V2 提示） | ✅ 內建（主選單「分享卡」；不連網） | ✅ 內建（同左） |
 | 「V2 藍圖」分頁（V2 概念預覽） | ✅ 內建（純靜態說明；等候名單另開 GitHub 討論串） | ✅ 內建（同左） |
 | AI 對話（文字） | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key | ✅ 內建介面；需設定 Ollama 或 OpenAI 相容 API key |
+| 貓的靈魂（語氣） | ✅ 預設「主子模式」：貓老大對奴才的語氣；可換傲嬌主子／溫柔陪伴／高冷哲學家／自訂，每隻貓可各自覆寫（AI 設定或收藏櫃 ✎） | ✅ 內建（同左） |
 | 語音朗讀（系統內建語音） | ✅ macOS 內建 `say`；中文語音依系統清單，偏好台灣腔 | ✅ Windows 內建語音（System.Speech）；中文語音依系統語言包而定 |
 | BlueMagpie-TTS 台灣口音 | ✅ 選用元件（另跑安裝腳本，約 8 GB，見下方開發者章節） | ➖ macOS 選用元件；Windows 使用系統內建語音 |
 | 「啟動本機免費 AI」（MLX） | ✅ 選用（Apple Silicon；需自備 `~/CatMaster-3d/pipeline/cat2anime/.venv` Python 環境） | ➖ 未內建；Windows 請用 Ollama |
@@ -119,7 +120,7 @@
 <details>
 <summary><b>第一次開啟被 macOS 或 Windows 擋住，該怎麼辦？</b></summary>
 
-v1.21.3 的 **macOS 版已由 LiteSpring 以 Developer ID 簽章、啟用 hardened runtime 並經 Apple 公證**；公證票據已固定在 App 與 DMG 上。正常情況下，從本儲存庫 Releases 頁面下載後把 **CatMaster** 拖進「應用程式」即可直接開啟，不會被 Gatekeeper 擋住，也不需要調整「隱私權與安全性」。
+v1.21.4 的 **macOS 版已由 LiteSpring 以 Developer ID 簽章、啟用 hardened runtime 並經 Apple 公證**；公證票據已固定在 App 與 DMG 上。正常情況下，從本儲存庫 Releases 頁面下載後把 **CatMaster** 拖進「應用程式」即可直接開啟，不會被 Gatekeeper 擋住，也不需要調整「隱私權與安全性」。
 - 若 macOS 仍跳出警告，通常代表檔案不是從官方 Release 下載、下載不完整，或被第三方重新打包：請對照 `SHA256SUMS-macOS.txt` 的 SHA-256，並只從本儲存庫的 Releases 頁面重新下載。
 - Windows 版尚未做程式碼簽章（未簽署 EV／OV 憑證），首次開啟會先被 SmartScreen 提示一次；安裝檔由本儲存庫的 GitHub Actions 從原始碼建置，並附上 `SHA256SUMS.txt` 供核對。
 

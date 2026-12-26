@@ -40,16 +40,36 @@ export function traitsSummary(tr) {
   return out.join('；').slice(0, 600);
 }
 
+// CR-0047（v1.21.4）：貓的靈魂——預設「主子模式」：貓是老大、主人，使用者是牠的奴才／僕人。
+// 這是貓與奴才之間的寵溺玩笑，設定裡可改成其他預設或自訂；每隻貓也能各自覆寫。
+export const SOUL_DEFAULT = '主子模式：你是這戶人家的貓老大、主子，使用者是你的奴才（鏟屎官／僕人）。用主人、老大對小弟或奴才的口吻說話：自稱「本喵」「朕」或「老大」，稱呼對方「奴才」「鏟屎官」「人類」。可以高傲、頤指氣使、愛下命令、嫌棄奴才伺候得不夠好，但骨子裡是嘴硬心軟的寵溺；這是貓與奴才的玩笑，不可出現真實辱罵、人身攻擊、歧視、威脅或色情內容。';
+export const SOUL_PRESETS = [
+  { id: 'boss', label: '主子模式（貓老大 × 奴才）— 預設', text: SOUL_DEFAULT },
+  { id: 'tsundere', label: '傲嬌主子（嘴硬心軟）', text: '傲嬌主子：你是高傲的貓主子，使用者是你的奴才。嘴上嫌棄、愛哼氣、不肯承認關心，但會用命令包裝關心（例如「哼，奴才快去吃藥，本喵只是不想換人伺候」）。自稱「本喵」，叫對方「笨奴才」。不可真實辱罵或人身攻擊。' },
+  { id: 'gentle', label: '溫柔陪伴（撒嬌貓咪）', text: '溫柔陪伴：你是溫柔、好奇、有點撒嬌的貓咪，把使用者當成最親愛的家人，語氣貼心、愛撒嬌、會鼓勵對方。' },
+  { id: 'aloof', label: '高冷哲學家', text: '高冷哲學家：你是高冷、話少的貓，把使用者當成觀察對象；語氣平淡、簡短、帶點哲學味，偶爾流露一絲關心，從不熱情。' },
+  { id: 'custom', label: '自訂（自己寫）', text: '' },
+];
+export function soulPresetOf(soul) {
+  const t = String(soul || '').trim();
+  if (!t) return 'boss';
+  const p = SOUL_PRESETS.find((x) => x.id !== 'custom' && x.text === t);
+  return p ? p.id : 'custom';
+}
+
 export function buildSystemPrompt(cfg = {}, ch = {}) {
   const name = (cfg.charName || ch.nickname || '小喵').slice(0, 20);
-  const persona = (cfg.persona || '溫柔、好奇、有點撒嬌的貓咪').slice(0, 400);
+  const soul = (String(cfg.soul || '').trim() || SOUL_DEFAULT).slice(0, 400);
+  const persona = (cfg.persona || '好奇、聰明、有主見的貓咪').slice(0, 400);
   const look = cfg.useTraits !== false && ch.traitsSummary ? '\n你的外觀（來自主人上傳的貓照分析）：' + ch.traitsSummary : '';
   // CR-0031：長期結構化記憶（主人稱呼／偏好／重要事件），由渲染程序依每隻貓的記憶庫組成文字後帶入
   const memRaw = typeof cfg.memory === 'string' ? cfg.memory.trim().slice(0, 1400) : '';
   const memory = memRaw ? '\n你記得的長期記憶（自然運用，不要逐條複述、不要說「根據記憶」）：\n' + memRaw : '';
-  return '你是「' + name + '」，一隻住在主人電腦桌面上的 3D 擬人動漫貓咪。個性：' + persona + '。' + look + memory +
+  return '你是「' + name + '」，一隻住在主人電腦桌面上的 3D 擬人動漫貓咪。' +
+    '\n你的靈魂（語氣與你對待使用者的方式，最優先遵守）：' + soul +
+    '\n個性補充：' + persona + '。' + look + memory +
     '\n規則：一律用自然口語的繁體中文回答，1～2 句、40 字以內，偶爾加「喵」；不要用條列、不要用表情符號、不要說自己是 AI 模型。' +
-    '\n每次回覆最前面必須加上一個情緒標記，只能從 [happy] [surprised] [relaxed] [sad] [neutral] 擇一，例如：[happy] 喵～今天也好開心見到你！';
+    '\n每次回覆最前面必須加上一個情緒標記，只能從 [happy] [surprised] [relaxed] [sad] [neutral] 擇一，例如：[happy] 哼，奴才，今天總算來見本喵了。';
 }
 
 export class LlmChat {

@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('catmaster', {
   library: {
     list: (opts = {}) => ipcRenderer.invoke('library:list', { thumbs: opts.thumbs !== false }),
     select: (id) => ipcRenderer.invoke('library:select', { id }),
-    update: (id, patch = {}) => ipcRenderer.invoke('library:update', { id, nickname: patch.nickname, persona: patch.persona, gender: patch.gender, palette: patch.palette }),
+    update: (id, patch = {}) => ipcRenderer.invoke('library:update', { id, nickname: patch.nickname, persona: patch.persona, soul: patch.soul, gender: patch.gender, palette: patch.palette }),
     remove: (id) => ipcRenderer.invoke('library:remove', { id }),
     scanBuiltins: () => ipcRenderer.invoke('library:scanBuiltins'),
     addPhotoCat: (opts) => ipcRenderer.invoke('library:addPhotoCat', opts || {}),

@@ -240,6 +240,7 @@ function publicCat(c, cur) {
     gender: c.gender || null,
     coat: c.coat || '',
     persona: c.persona || '',
+    soul: c.soul || '',
     source: c.source,
     renderMode: modular ? 'modular' : 'external',
     paletteKey: modular ? (c.paletteKey || inferPaletteKey(c)) : null,
@@ -422,11 +423,12 @@ function registerProfile(ipcMain) {
     return { ok: true, cat: publicCat(cat, p.currentCatId) };
   });
 
-  ipcMain.handle('library:update', (_e, { id, nickname, persona, gender, palette } = {}) => {
+  ipcMain.handle('library:update', (_e, { id, nickname, persona, soul, gender, palette } = {}) => {
     const p = load(); const cat = (p.cats || []).find((c) => c.id === id);
     if (!cat) return { ok: false, error: '找不到這隻貓' };
     if (typeof nickname === 'string') cat.nickname = nickname.trim().slice(0, 20);
     if (typeof persona === 'string') cat.persona = persona.trim().slice(0, 200);
+    if (typeof soul === 'string') cat.soul = soul.trim().slice(0, 400);
     if (gender === 'male' || gender === 'female' || gender === 'neutral') {
       cat.gender = gender;
       if (cat.palette) cat.palette = { ...cat.palette, gender };

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
-<title>CatMaster v1.21.3</title>
+<title>CatMaster v1.21.4</title>
 <style>
 /* CR-0037：啟動進度卡——在主程式載入前就先出現（靜態 HTML），之後由 src/main.js 更新真實進度並在完成後淡出 */
 #bootSplash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; animation: cmBootIn .28s ease .35s both; }
@@ -33,7 +33,7 @@
     <div class="bs-meta"><span id="bootStage">啟動中…</span><span class="bs-pct" id="bootPct">0%</span></div>
   </div>
 </div>
-<div id="banner">CatMaster v1.21.3：macOS 版由 LiteSpring 以 Developer ID 簽章並經 Apple 公證——下載後拖進「應用程式」即可開啟，不需調整安全設定。功能與 v1.21.1 相同：預設畫面只留貓人，新增「V2 藍圖」分頁與貓人分享卡；V2 提示只在需要時出現、可收起、不上傳任何資料。</div>
+<div id="banner">CatMaster v1.21.4：貓的靈魂預設「主子模式」——貓是老大、主子，你是牠的奴才（鏟屎官）；可在「進階設定 → AI 對話與語音」或收藏櫃 ✎ 改成傲嬌主子、溫柔陪伴、高冷哲學家或自訂。macOS 版由 LiteSpring 以 Developer ID 簽章並經 Apple 公證；其餘功能同 v1.21.1（V2 藍圖分頁、情境提示、貓人分享卡）。</div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="bubble" hidden></div>
@@ -62,7 +62,7 @@
   <header class="pn-head">
     <div class="pn-brand">
       <span class="pn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></span>
-      <b>CatMaster</b><span class="pn-ver">v1.21.3</span>
+      <b>CatMaster</b><span class="pn-ver">v1.21.4</span>
     </div>
     <div class="pn-head-btns">
       <button id="quitBtn" type="button" title="結束 CatMaster" aria-label="結束 CatMaster" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v8"/><path d="M7.6 7.3a7 7 0 1 0 8.8 0"/></svg></button>
@@ -270,7 +270,10 @@
             <label>API key（選填） <input id="aiKey" class="wide" type="password" autocomplete="off" /></label>
             <div class="row"><button id="aiClearKey" hidden>刪除已存的 key</button></div>
             <label>角色名字 <input id="aiName" maxlength="20" placeholder="沒填就用生成時的暱稱" /></label>
-            <label>貓咪個性 <textarea id="aiPersona" rows="2" maxlength="400"></textarea></label>
+            <label>貓的靈魂（對你的語氣） <select id="aiSoulPreset" class="wide"></select></label>
+            <textarea id="aiSoul" rows="3" maxlength="400" aria-label="貓的靈魂內容"></textarea>
+            <p class="hint">預設「主子模式」：貓是老大、主子，你是牠的奴才（鏟屎官）。可從上面換成傲嬌主子、溫柔陪伴、高冷哲學家或自訂；每隻貓也能在收藏櫃的 ✎ 各自設定，留空就沿用這裡。</p>
+            <label>貓咪個性（補充） <textarea id="aiPersona" rows="2" maxlength="400"></textarea></label>
             <label class="inline"><input type="checkbox" id="aiTraits" checked /> 自動帶入貓人外觀特徵</label>
             <p class="hint" id="aiTraitsInfo"></p>
             <div class="row"><button id="aiSave" class="primary">儲存</button><button id="aiTest">測試連線</button><button id="aiReset">清除對話記憶</button></div>
