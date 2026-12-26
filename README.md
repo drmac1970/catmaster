@@ -8,7 +8,13 @@
 
 <sub>macOS（Apple Silicon）· Windows 10 / 11（64 位元）· v1.21.4 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
+<sub><b>繁體中文</b> | <a href="./README.en.md">English</a></sub>
+
 </div>
+
+<p align="center">
+  <sub><b>English:</b> Turn your own cat into a 3D anime cat-person companion living on your desktop — upload one photo, pick girl or boy, and coat, eyes, body and outfit are generated automatically. Free &amp; open source (Apache-2.0) for macOS (Apple Silicon) and Windows. The macOS build is signed with a Developer ID certificate by LiteSpring and notarized by Apple. <a href="./README.en.md"><b>Read the full English README →</b></a></sub>
+</p>
 
 <p align="center">
   <img src="assets/readme/demo.gif" alt="13 秒實機示範：桌面上的 3D 貓人 → 主選單上傳貓照 → 進階設定調整尺寸 → 貓人揮手打招呼 → 語音對話列" width="440">
