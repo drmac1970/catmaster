@@ -1,4 +1,4 @@
-// CatMaster v1.21.4（CR-0047 貓的靈魂：預設主子模式，可改／每隻貓可覆寫；CR-0046 macOS Developer ID 簽章＋Apple 公證；功能同 CR-0045／CR-0044）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
+// CatMaster v1.21.5（CR-0048 自動更新：啟動時自動檢查＋下載新版本，下次啟動套用，可在進階設定關閉；功能同 CR-0047／CR-0046）：V2 種子——「V2 藍圖」分頁＋只在想要更多時出現的情境提示（調 3 項外觀／換 3 個動作／再變身一隻／聊到「更像我的貓」）＋貓人分享卡（PNG，底部帶來源連結）；不追蹤、不回傳、不彈窗
 //      （CR-0043）預設畫面只留貓人——名牌 #badge 只在打開選單時顯示；對話列 #chatbar 只在主動開啟對話時顯示，新增 ✕ 收合鈕與 Esc 收合，且不再跨啟動自動打開；其餘沿用 CR-0042 與既有功能
 //      （CR-0038／CR-0039）預設語音 BlueMagpie-TTS；按住 3D 貓人拖曳可把整個透明視窗搬到螢幕新位置並記住（放開後的點擊護欄不影響敲頭 3 下開選單）
 //      （CR-0036／CR-0037）學會敲頭 3 下開選單後只留貓人（名牌／底部對話列／提示膠囊收起）；Fast Launch 啟動器＋首次啟動進度卡
@@ -1547,7 +1547,7 @@ async function spawnCatFromPhoto(imgInput, overrides = null) {
 }
 
 if (genApi) {
-  $('genStatus').textContent = 'v1.21.4 的 macOS 版已由 LiteSpring 以 Developer ID 簽章並經 Apple 公證（下載後拖進「應用程式」即可開啟，不需調整安全設定）。功能與 v1.21.1 相同：主選單「V2 藍圖」分頁與貓人分享卡（分享卡底部帶 CatMaster 來源連結）；V2 提示只在主動想看更多時出現、可收起，不追蹤也不回傳資料。';
+  $('genStatus').textContent = 'v1.21.5 新增自動更新：啟動時自動檢查新版本，有新版本就背景下載，下次啟動自動套用；可在「進階設定 → 程式更新」關閉（預設開啟）。macOS 版由 LiteSpring 以 Developer ID 簽章並經 Apple 公證（下載後拖進「應用程式」即可開啟，不需調整安全設定）。';
   $('genPick').textContent = '選 1–5 張貓咪照片（多照投票更準）';
   $('genPick').onclick = async () => {
     if (genApi.pickImages) {
@@ -2003,6 +2003,67 @@ $('aiTest').onclick = async () => {
 };
 $('aiReset').onclick = () => { chat.reset(); persistChat(); renderHistory(); $('aiStatus').textContent = '已清空這隻貓的對話記憶'; };
 
+// ---------- 程式更新（CR-0048，v1.21.5） ----------
+// 主行程（electron/updater.cjs）負責檢查／下載／安裝；這裡只顯示狀態與三個操作：開關、立即檢查、立即重啟更新。
+const UPD = { state: null, ready: false };
+function updateStatusText(s) {
+  if (!s) return '啟動時會自動檢查更新。';
+  const ver = (v) => 'v' + String(v || '').replace(/^v/, '');
+  const time = s.checkedAt ? new Date(s.checkedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  switch (s.status) {
+    case 'checking': return '正在檢查更新…';
+    case 'downloading': return '發現新版本 ' + ver(s.availableVersion) + '，下載中 ' + (s.percent || 0) + '%…（可以繼續使用，不影響貓人）';
+    case 'downloaded': return '新版本 ' + ver(s.downloadedVersion) + ' 已下載完成。' + (s.enabled ? '下次啟動 CatMaster 時會自動更新，也可以按「立即重新啟動並更新」。' : '自動更新目前是關閉的，可按「立即重新啟動並更新」手動安裝。');
+    case 'up-to-date': return '已是最新版本（' + ver(s.currentVersion) + '）。' + (time ? '上次檢查：' + time : '');
+    case 'error': return '這次沒能檢查更新：' + (s.error || '請稍後再試') + '。不影響目前使用，稍後會再自動嘗試。';
+    case 'unsupported':
+      if (s.reason === 'portable') return '這是 Windows 免安裝版（Portable），不會自動更新；請到 GitHub Releases 下載新版的免安裝檔。';
+      if (s.reason === 'dev') return '開發模式不檢查更新。';
+      if (s.reason === 'component') return '更新元件無法載入，這次不會自動更新。';
+      return '這個平台不支援自動更新。';
+    case 'disabled': return '自動更新已關閉。' + (time ? '上次檢查：' + time + '。' : '') + '仍可按「立即檢查更新」手動檢查。';
+    default: return '啟動時會自動檢查更新。';
+  }
+}
+function renderUpdate(s) {
+  if (!s) return;
+  UPD.state = s;
+  const box = $('autoUpdate'), checkBtn = $('updateCheck'), instBtn = $('updateInstall'), st = $('updateStatus'), cur = $('updateCurrentVer');
+  if (cur && s.currentVersion) cur.textContent = 'v' + String(s.currentVersion).replace(/^v/, '');
+  if (box) box.checked = !!s.enabled;
+  if (st) st.textContent = updateStatusText(s);
+  const busy = s.status === 'checking' || s.status === 'downloading';
+  if (checkBtn) { checkBtn.disabled = busy || !s.supported; checkBtn.textContent = s.status === 'checking' ? '檢查中…' : (s.status === 'downloading' ? '下載中…' : '立即檢查更新'); }
+  if (instBtn) instBtn.hidden = s.status !== 'downloaded';
+}
+async function initUpdater() {
+  const api = window.catmaster?.updater;
+  if (!api) return;
+  api.onStatus?.((s) => { renderUpdate(s); });
+  const r = await api.get().catch(() => null);
+  if (r?.ok && r.state) renderUpdate(r.state);
+}
+if ($('autoUpdate')) $('autoUpdate').onchange = async () => {
+  const api = window.catmaster?.updater; if (!api) return;
+  const want = $('autoUpdate').checked;
+  $('autoUpdate').disabled = true;
+  const r = await api.setEnabled(want).catch(() => null);
+  $('autoUpdate').disabled = false;
+  if (r?.ok && r.state) renderUpdate(r.state);
+  else { $('autoUpdate').checked = !want; $('updateStatus').textContent = '設定儲存失敗，請再試一次。'; }
+};
+if ($('updateCheck')) $('updateCheck').onclick = async () => {
+  const api = window.catmaster?.updater; if (!api) return;
+  const r = await api.check().catch(() => null);
+  if (r?.ok && r.state) renderUpdate(r.state);
+};
+if ($('updateInstall')) $('updateInstall').onclick = async () => {
+  const api = window.catmaster?.updater; if (!api) return;
+  $('updateInstall').disabled = true;
+  const r = await api.install().catch(() => null);
+  if (!r?.ok) { $('updateInstall').disabled = false; $('updateStatus').textContent = r?.error || '無法啟動更新，請稍後再試。'; }
+};
+
 // ---------- 多貓收藏櫃（一鍵熱切換） ----------
 // CR-0036：libApi 已移到模組最上方（收藏櫃清單與 VRM 預載共用）
 const GENDER_ZH = { female: '♀ 女生', male: '♂ 男生', neutral: '◈ 中性' };
@@ -2376,6 +2437,13 @@ window.catmaster?.onUiCommand?.((c) => {
       clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { b.hidden = true; b.className = ''; }, 2800);
     }
   }
+  else if (c.cmd === 'updateReady') {
+    // CR-0048：背景下載完新版本時，用泡泡告訴奴才（不打斷、不強制重啟）
+    const b = $('bubble'); if (b) {
+      b.className = 'idle'; b.textContent = '⬆️ 新版本 ' + (c.version ? 'v' + String(c.version).replace(/^v/, '') + ' ' : '') + '已經下載好了，下次啟動本喵時自動換新'; b.hidden = false;
+      clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { b.hidden = true; b.className = ''; }, 5200);
+    }
+  }
   else if (c.cmd === 'voiceToggle') toggleVoiceInput(c.source || 'tray');
   else if (c.cmd === 'clickThrough') setClickThrough(!!c.value, 'tray');
 });
@@ -2390,6 +2458,7 @@ async function boot() {
   const auxReady = Promise.allSettled([
     (async () => { await pbrTexturesReady; bootMark('pbrReadyBoot'); })(),
     initEngine().catch(() => null),
+    initUpdater().catch(() => null),
     refreshVoiceStatus().catch(() => null),
     window.catmaster?.llm ? window.catmaster.llm.getConfig().then((c) => { if (c?.ok) fillAiForm(c.config); }).catch(() => null) : null,
   ]);

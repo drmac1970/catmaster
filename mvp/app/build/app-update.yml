@@ -1,0 +1,5 @@
+# CR-0048（v1.21.5）：electron-updater 更新通道（打包時由 extraResources 放進 Resources/app-update.yml）
+provider: github
+owner: drmac1970
+repo: catmaster
+releaseType: release

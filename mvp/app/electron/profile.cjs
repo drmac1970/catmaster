@@ -271,7 +271,7 @@ function normalizeBounds(b) {
   if (!Number.isFinite(b.x) || !Number.isFinite(b.y) || !Number.isFinite(width) || !Number.isFinite(height)) return null;
   return { x: Math.round(b.x), y: Math.round(b.y), width, height };
 }
-const DEFAULT_PREFS = { voice: { name: 'auto', rate: 190, muted: false }, idle: { enabled: true }, alwaysOnTop: true, clickThrough: true, windowBounds: null };
+const DEFAULT_PREFS = { voice: { name: 'auto', rate: 190, muted: false }, idle: { enabled: true }, alwaysOnTop: true, clickThrough: true, autoUpdate: true, windowBounds: null };
 function getPrefs(p) {
   const pr = p?.prefs || {};
   return {
@@ -279,6 +279,7 @@ function getPrefs(p) {
     idle: { ...DEFAULT_PREFS.idle, ...(pr.idle || {}) },
     alwaysOnTop: pr.alwaysOnTop !== false,
     clickThrough: pr.clickThrough !== false,
+    autoUpdate: pr.autoUpdate !== false, // CR-0048：預設開啟自動更新
     windowBounds: normalizeBounds(pr.windowBounds),
   };
 }
@@ -293,6 +294,7 @@ function setPrefs(patch = {}) {
   if (patch.idle && typeof patch.idle.enabled === 'boolean') cur.idle.enabled = patch.idle.enabled;
   if (typeof patch.alwaysOnTop === 'boolean') cur.alwaysOnTop = patch.alwaysOnTop;
   if (typeof patch.clickThrough === 'boolean') cur.clickThrough = patch.clickThrough;
+  if (typeof patch.autoUpdate === 'boolean') cur.autoUpdate = patch.autoUpdate;
   if (patch.windowBounds && typeof patch.windowBounds.x === 'number' && typeof patch.windowBounds.y === 'number') {
     cur.windowBounds = normalizeBounds(patch.windowBounds);
   }

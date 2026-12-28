@@ -136,6 +136,9 @@ require('./pipeline.cjs').registerPipeline(ipcMain);
 // CR-0018：角色檔案（profile:*）與 AI 對話（llm:*）；CR-0019：收藏櫃（library:*）、偏好（prefs:*）、llm:cancel
 profile.registerProfile(ipcMain);
 require('./llm.cjs').registerLlm(ipcMain);
+// CR-0048（v1.21.5）：自動更新（electron-updater，GitHub Releases 通道；prefs.autoUpdate 預設開啟）
+const updater = require('./updater.cjs');
+const updaterApi = updater.registerUpdater(ipcMain, { getWindow: () => win, profile });
 // CR-0019：本機免費 AI 引擎（預設不啟動；App 結束時自動收掉子行程）
 localLlm.registerLocalLlm(ipcMain, { onChange: () => { try { trayApi && trayApi.build(); } catch {} } });
 // CR-0031：只放行麥克風權限給本 App 自己的視窗；語音轉寫 100% 在本機進行
@@ -193,6 +196,6 @@ app.on('second-instance', () => {
     win.webContents.send('ui:command', { cmd: 'alreadyRunning' });
   } catch {}
 });
-app.whenReady().then(() => { setupVoicePermissions(); stt.registerStt(ipcMain); createWindow(); registerVoiceHotkey(); });
-app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} try { stt.cancelStt(); } catch {} });
+app.whenReady().then(() => { setupVoicePermissions(); stt.registerStt(ipcMain); createWindow(); registerVoiceHotkey(); updaterApi.start(); });
+app.on('will-quit', () => { try { updaterApi.stop(); } catch {} try { globalShortcut.unregisterAll(); } catch {} try { stt.cancelStt(); } catch {} });
 app.on('window-all-closed', () => app.quit());

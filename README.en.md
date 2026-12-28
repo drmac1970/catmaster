@@ -6,7 +6,7 @@
 
 Upload one cat photo, pick whether your cat is a girl or a boy — coat color, eyes, body proportions and outfits apply automatically.
 
-<sub>macOS (Apple Silicon) · Windows 10 / 11 (64-bit) · v1.21.4 · Apache-2.0 · Electron + VRM + WebGPU</sub>
+<sub>macOS (Apple Silicon) · Windows 10 / 11 (64-bit) · v1.21.5 · Apache-2.0 · Electron + VRM + WebGPU</sub>
 
 <sub><a href="./README.md">繁體中文</a> | <b>English</b></sub>
 
@@ -37,12 +37,12 @@ Upload one cat photo, pick whether your cat is a girl or a boy — coat color, e
 </p>
 
 <p align="center">
-  <sub><b>macOS (Apple Silicon)</b>: <code>CatMaster-1.21.4-macOS-arm64.dmg</code> (~280 MB) ｜ <b>Windows</b>: installer ~271 MB, portable ~238 MB</sub><br>
+  <sub><b>macOS (Apple Silicon)</b>: <code>CatMaster-1.21.5-macOS-arm64.dmg</code> (~280 MB) ｜ <b>Windows</b>: installer ~271 MB, portable ~238 MB</sub><br>
   <sub><a href="https://github.com/drmac1970/catmaster/releases">All releases and SHA-256</a> ｜ Both platforms bundle their own runtime — no Node.js installation needed</sub>
 </p>
 
 > [!IMPORTANT]
-> **The macOS build is signed with a Developer ID certificate by LiteSpring and notarized by Apple**: download `CatMaster-1.21.4-macOS-arm64.dmg`, drag **CatMaster** into your Applications folder, and open it directly. No Privacy & Security changes or right-click → Open workaround needed.
+> **The macOS build is signed with a Developer ID certificate by LiteSpring and notarized by Apple**: download `CatMaster-1.21.5-macOS-arm64.dmg`, drag **CatMaster** into your Applications folder, and open it directly. No Privacy & Security changes or right-click → Open workaround needed.
 
 > [!TIP]
 > **Windows**: if you see "Windows protected your PC", click **More info → Run anyway** (the Windows build is not code-signed yet). See [First launch](#first-launch) below.
@@ -50,8 +50,8 @@ Upload one cat photo, pick whether your cat is a girl or a boy — coat color, e
 ## On your desktop in three steps
 
 1. **Download and install** (pick your platform; both bundle their runtime — **no Node.js needed**)
-   - **macOS (Apple Silicon: M1 or later)**: download `CatMaster-1.21.4-macOS-arm64.dmg` → open it, drag **CatMaster** into Applications → launch it from Applications (signed and notarized by Apple; no security settings to change).
-   - **Windows (10 / 11, 64-bit)**: download and run `CatMaster-Setup-1.21.4.exe` (installer) or `CatMaster-Portable-1.21.4.exe` (portable, double-click to run).
+   - **macOS (Apple Silicon: M1 or later)**: download `CatMaster-1.21.5-macOS-arm64.dmg` → open it, drag **CatMaster** into Applications → launch it from Applications (signed and notarized by Apple; no security settings to change).
+   - **Windows (10 / 11, 64-bit)**: download and run `CatMaster-Setup-1.21.5.exe` (installer) or `CatMaster-Portable-1.21.5.exe` (portable, double-click to run).
 2. **Upload a cat photo → choose girl or boy**: tap the cat-person's head **3 times** to open the main menu (the first two taps show "N more taps"; on first launch you can also click the hint pill at the bottom of the screen, which then collapses by itself). Click **"Upload cat photo"** — CatMaster reads coat colors, eye color, body type and mood locally on your computer, picks a name, hairstyle and outfit, and the cat-person appears on your desktop immediately.
 3. **Connect an AI brain and start chatting (one-time setup)**: go to **Advanced Settings → AI Chat & Voice**, set the preset to **Local Ollama (free, no key)**, enter the model name you pulled following [Ollama setup](#ollama), then click Save → Test connection. After that, click **"Talk to my cat"** in the main menu to chat by typing or with the 🎤 button (collapse the input bar with **✕** or **Esc**; it stays out of your way). You can also pick OpenAI / xAI / OpenRouter with your own API key. On macOS there is also a one-click "Start local free AI" (Apple Silicon MLX) and a Taiwan-accent voice option — see [Platform feature matrix](#features).
 
@@ -86,6 +86,7 @@ Actual file sizes and SHA-256 digests are listed on the [Releases page](https://
 | Motions, expressions, lip-sync, system tray, single instance | ✅ Built in | ✅ Built in |
 | Cat-person share card (1080×1350 PNG with source link and V2 hint at the bottom) | ✅ Built in (main menu → "Share card"; fully offline) | ✅ Built in (same) |
 | "V2 Blueprint" tab (V2 concept preview) | ✅ Built in (static description; waitlist opens a GitHub Discussion) | ✅ Built in (same) |
+| Auto-update (checks for and downloads a new version at launch, applied on next launch; can be turned off in Advanced Settings, on by default) | ✅ Built in (updates are Developer ID-signed and Apple-notarized) | ✅ Built in (installer edition; portable users download the new file manually) |
 | AI chat (text) | ✅ Built in UI; needs Ollama or an OpenAI-compatible API key | ✅ Built in UI; needs Ollama or an OpenAI-compatible API key |
 | Cat's soul (tone) | ✅ Default "Boss mode": the cat is the master and you are its servant; switchable to Tsundere boss / Gentle companion / Aloof philosopher / Custom, and each cat can override it (in AI settings or the ✎ button in the collection) | ✅ Built in (same) |
 | Voice playback (system voices) | ✅ macOS built-in `say`; Chinese voices depend on installed system voices (Taiwan accent preferred) | ✅ Windows built-in speech (System.Speech); Chinese voices depend on installed language packs |
@@ -122,13 +123,23 @@ Actual file sizes and SHA-256 digests are listed on the [Releases page](https://
 <details>
 <summary><b>macOS or Windows blocked the first launch — what should I do?</b></summary>
 
-The **v1.21.4 macOS build is signed with a Developer ID certificate by LiteSpring, runs with Hardened Runtime and is notarized by Apple**; the notarization ticket is stapled to both the app and the DMG. Normally you can download it from this repository's Releases page, drag **CatMaster** into Applications and open it directly — Gatekeeper will not block it and you do not need to change Privacy & Security settings.
+The **v1.21.5 macOS build is signed with a Developer ID certificate by LiteSpring, runs with Hardened Runtime and is notarized by Apple**; the notarization ticket is stapled to both the app and the DMG. Normally you can download it from this repository's Releases page, drag **CatMaster** into Applications and open it directly — Gatekeeper will not block it and you do not need to change Privacy & Security settings.
 - If macOS still warns you, the file probably did not come from the official Release, was downloaded incompletely, or was repackaged by a third party: compare the SHA-256 with `SHA256SUMS-macOS.txt` and re-download only from this repository's Releases page.
 - The Windows build is not code-signed yet (no EV/OV certificate), so SmartScreen will prompt once on first launch; the installers are built from source by GitHub Actions in this repository and ship with `SHA256SUMS.txt` for verification.
 
 **Windows (SmartScreen)**
 1. Click **More info**.
 2. Click **Run anyway**.
+</details>
+
+<a id="auto-update"></a>
+<details>
+<summary><b>How do updates work? Does auto-update do anything behind my back?</b></summary>
+
+CatMaster enables **auto-update** by default: on each launch it checks [GitHub Releases](https://github.com/drmac1970/catmaster/releases/latest) in the background for a newer version; if one exists it downloads it automatically (progress is shown in **Advanced Settings → App updates**, and you can keep using the cat while it downloads). The update is applied on the **next launch**, or immediately when you press "Restart and update now". To turn it off, open **Advanced Settings → App updates** and uncheck the auto-check option; you can still check manually with "Check for updates".
+- Update files come only from this repository's official Releases and are verified against the SHA-512 in the channel descriptor (`latest-mac.yml` / `latest.yml`); on macOS the system also verifies the Developer ID signature before replacing the app, and on Windows the NSIS updater installs the new installer build.
+- **The Windows portable edition does not auto-update** — download the new portable file from Releases to replace it.
+- V1 only performs this version check and download; it sends no usage data.
 </details>
 
 <a id="ollama"></a>
@@ -219,10 +230,11 @@ npm run dist:win       # build NSIS installer + portable on Windows (output to m
   - **Windows**: `CatMaster-Setup-<version>.exe` (NSIS installer) and `CatMaster-Portable-<version>.exe` (single-file portable).
   - **macOS**: `CatMaster-<version>-macOS-arm64.dmg` (Apple Silicon; contains `CatMaster.app` and an Applications shortcut).
 - The macOS build is signed by electron-builder with **LiteSpring's Developer ID Application certificate** and Hardened Runtime enabled; the certificate and private key live only in the signing machine's keychain and never enter the repo. Entitlements keep only what is needed (`allow-jit`, `allow-unsigned-executable-memory`, microphone `device.audio-input`; see [`build/entitlements.mac.plist`](mvp/app/build/entitlements.mac.plist) and [`build/entitlements.mac.inherit.plist`](mvp/app/build/entitlements.mac.inherit.plist)). The ad-hoc `disable-library-validation` entitlement used before v1.21.1 has been removed. After signing, [`tools/afterSign.cjs`](mvp/app/tools/afterSign.cjs) checks the Developer ID chain, Hardened Runtime and entitlements, and actually loads the Electron Framework once with `ELECTRON_RUN_AS_NODE=1` as a launch gate — the build fails if anything is off.
-- Notarization and packaging use [`tools/release-mac.sh`](mvp/app/tools/release-mac.sh) (`npm run release:mac`): Developer ID sign → `notarytool submit --wait` + `stapler staple` the `.app` → build the DMG from the stapled app → notarize and staple the DMG → verify (`codesign`, `spctl`, `stapler validate`, quarantine simulation, headless launch gate) → write `SHA256SUMS-macOS.txt`. Notarization uses an App Store Connect API key passed via the `APPLE_API_KEY` (`.p8` path), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` environment variables — never committed.
+- Notarization and packaging use [`tools/release-mac.sh`](mvp/app/tools/release-mac.sh) (`npm run release:mac`): Developer ID sign → `notarytool submit --wait` + `stapler staple` the `.app` → zip the stapled app into `CatMaster-<version>-macOS-arm64.zip` and write `latest-mac.yml` (`tools/make-update-yml.mjs`, with SHA-512 and size) → build the DMG from the stapled app → notarize and staple the DMG → verify (`codesign`, `spctl`, `stapler validate`, quarantine simulation, re-verify the extracted update zip, cross-check `latest-mac.yml`, headless launch gate) → write `SHA256SUMS-macOS.txt`. Notarization uses an App Store Connect API key passed via the `APPLE_API_KEY` (`.p8` path), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` environment variables — never committed.
+- Auto-update uses [`electron-updater`](https://github.com/electron-userland/electron-builder) (MIT) with the GitHub provider configured in `build.publish` of `package.json`. The macOS channel is `latest-mac.yml` + the signed and notarized zip; the Windows installer channel is `latest.yml` + `CatMaster-Setup-<version>.exe` (generated with `node mvp/app/tools/make-update-yml.mjs win <Setup.exe> <version> --out <dir>` and uploaded to the same Release by LiteSpring once the Windows build finishes).
 - Automation:
-  - [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml): on `v*` tag pushes, builds both `.exe` files on `windows-latest`, writes `SHA256SUMS.txt`, creates/updates the GitHub Release and uploads them; `workflow_dispatch` accepts `release_tag` (e.g. `v1.20.0`) to attach to an existing Release, or runs without a tag to upload Actions artifacts only.
-  - macOS is currently built, notarized and uploaded (DMG + `SHA256SUMS-macOS.txt`) by LiteSpring on its own Mac with `npm run release:mac` (the Developer ID certificate and notarization key stay in the signing machine's keychain / environment, never in the repo, and are not yet in GitHub Actions).
+  - [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml): on `v*` tag pushes, builds both `.exe` files on `windows-latest`, writes `SHA256SUMS.txt`, creates/updates the GitHub Release and uploads them; `workflow_dispatch` accepts `release_tag` (e.g. `v1.20.0`) to attach to an existing Release, or runs without a tag to upload Actions artifacts only. The Windows auto-update channel `latest.yml` is generated afterwards by LiteSpring with `tools/make-update-yml.mjs` and uploaded to the same Release.
+  - macOS is currently built, notarized and uploaded (DMG, `CatMaster-<version>-macOS-arm64.zip`, `latest-mac.yml` and `SHA256SUMS-macOS.txt`) by LiteSpring on its own Mac with `npm run release:mac` (the Developer ID certificate and notarization key stay in the signing machine's keychain / environment, never in the repo, and are not yet in GitHub Actions).
 - Windows has no code signing configured yet (`CSC_IDENTITY_AUTO_DISCOVERY=false` in the workflow); a signing step can be added once a certificate is available, and the SmartScreen note in this README can then be removed.
 
 ### Project layout

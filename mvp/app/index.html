@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data: ws://localhost:*; media-src 'self' blob:" />
-<title>CatMaster v1.21.4</title>
+<title>CatMaster v1.21.5</title>
 <style>
 /* CR-0037：啟動進度卡——在主程式載入前就先出現（靜態 HTML），之後由 src/main.js 更新真實進度並在完成後淡出 */
 #bootSplash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; pointer-events: none; opacity: 0; animation: cmBootIn .28s ease .35s both; }
@@ -33,7 +33,7 @@
     <div class="bs-meta"><span id="bootStage">啟動中…</span><span class="bs-pct" id="bootPct">0%</span></div>
   </div>
 </div>
-<div id="banner">CatMaster v1.21.4：貓的靈魂預設「主子模式」——貓是老大、主子，你是牠的奴才（鏟屎官）；可在「進階設定 → AI 對話與語音」或收藏櫃 ✎ 改成傲嬌主子、溫柔陪伴、高冷哲學家或自訂。macOS 版由 LiteSpring 以 Developer ID 簽章並經 Apple 公證；其餘功能同 v1.21.1（V2 藍圖分頁、情境提示、貓人分享卡）。</div>
+<div id="banner">CatMaster v1.21.5：新增自動更新——每次啟動自動檢查新版本，有新版本就在背景下載，下次啟動自動套用；可在「進階設定 → 程式更新」關閉或打開（預設開啟）。macOS 版由 LiteSpring 以 Developer ID 簽章並經 Apple 公證。</div>
 <div id="stage">
   <canvas id="view"></canvas>
   <div id="bubble" hidden></div>
@@ -62,7 +62,7 @@
   <header class="pn-head">
     <div class="pn-brand">
       <span class="pn-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="10" r="1.6"/><circle cx="10" cy="6.4" r="1.6"/><circle cx="14" cy="6.4" r="1.6"/><circle cx="17.4" cy="10" r="1.6"/><path d="M12 11.4c-2.3 0-4.2 1.7-4.2 3.8 0 1.5 1.2 2.5 2.7 2.5.9 0 1-.4 1.5-.4s.6.4 1.5.4c1.5 0 2.7-1 2.7-2.5 0-2.1-1.9-3.8-4.2-3.8Z"/></svg></span>
-      <b>CatMaster</b><span class="pn-ver">v1.21.4</span>
+      <b>CatMaster</b><span class="pn-ver">v1.21.5</span>
     </div>
     <div class="pn-head-btns">
       <button id="quitBtn" type="button" title="結束 CatMaster" aria-label="結束 CatMaster" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v8"/><path d="M7.6 7.3a7 7 0 1 0 8.8 0"/></svg></button>
@@ -328,6 +328,16 @@
           <div class="row"><button id="replayHint" type="button">重看「敲頭開選單」提示</button></div>
           <p class="hint">隨時可輕敲貓人頭頂 3 下重新打開這個選單；按 Esc 或右上角 ✕ 收合。</p>
           <p class="hint">🖱 搬動貓人：用滑鼠<b>按住 3D 貓人拖曳、放開</b>，就能把牠搬到螢幕上的新位置（位置自動記住，下次啟動一樣在）。</p>
+        </div>
+      </details>
+
+      <details class="adv-group" id="advUpdate">
+        <summary>程式更新 <span class="adv-sub">自動檢查・下載新版</span></summary>
+        <div class="adv-body">
+          <label class="inline"><input type="checkbox" id="autoUpdate" checked /> 啟動時自動檢查更新，有新版本就自動下載（下次啟動自動套用）</label>
+          <div class="row" style="gap:6px"><button id="updateCheck" type="button">立即檢查更新</button><button id="updateInstall" type="button" class="primary" hidden>立即重新啟動並更新</button></div>
+          <p class="hint" id="updateStatus" role="status" aria-live="polite">啟動時會自動檢查更新。</p>
+          <p class="hint">目前版本 <span id="updateCurrentVer">v1.21.5</span>。更新檔來自 CatMaster 官方 GitHub Releases，下載後由系統驗證簽章才會安裝；關閉上面的選項後不會自動檢查，但仍可按「立即檢查更新」。</p>
         </div>
       </details>
 

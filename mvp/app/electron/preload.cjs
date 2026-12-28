@@ -45,6 +45,14 @@ contextBridge.exposeInMainWorld('catmaster', {
     onStatus: (cb) => { const h = (_e, s) => cb(s); ipcRenderer.on('localLlm:status', h); return () => ipcRenderer.removeListener('localLlm:status', h); },
   },
   prefs: { get: () => ipcRenderer.invoke('prefs:get'), set: (patch) => ipcRenderer.invoke('prefs:set', patch || {}) },
+  // CR-0048（v1.21.5）：自動更新（檢查／下載／狀態；設定存 prefs.autoUpdate）
+  updater: {
+    get: () => ipcRenderer.invoke('update:get'),
+    setEnabled: (enabled) => ipcRenderer.invoke('update:setEnabled', { enabled: !!enabled }),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onStatus: (cb) => { const h = (_e, s) => cb(s); ipcRenderer.on('update:status', h); return () => ipcRenderer.removeListener('update:status', h); },
+  },
   // CR-0031：本機語音輸入（whisper.cpp）。wav 為 16 kHz 單聲道 16-bit WAV 位元組；音訊只交給本機主行程暫存轉寫，不上傳。
   stt: {
     status: () => ipcRenderer.invoke('stt:status'),
